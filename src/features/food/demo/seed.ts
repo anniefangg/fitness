@@ -3,7 +3,7 @@
  * Everything is built relative to "today" in Europe/London so the week view
  * always has data. Pure: no IO. Only demo/db.ts reads this.
  */
-import { addDays, localDayOf, startOfDayIso } from '../domain/day';
+import { addDays, deviceTimeZone, localDayOf, startOfDayIso } from '../domain/day';
 import type {
   AiItem,
   Confidence,
@@ -16,7 +16,8 @@ import type {
   SavedMeal,
 } from '../domain/types';
 
-export const DEMO_TZ = 'Europe/London';
+/** The demo writes its meals in the device's zone so times read naturally wherever Annie is. */
+export const DEMO_TZ = deviceTimeZone();
 export const DEMO_USER_ID = 'demo-user';
 
 /** Real food photos so thumbnails render on web without a storage bucket. */
