@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "name": "Latte",
+      "portion_desc": "a tall takeaway cup, about 350 ml",
+      "grams": 350,
+      "kcal": 190,
+      "protein_g": 10,
+      "carbs_g": 15,
+      "fat_g": 10,
+      "confidence": "low"
+    },
+    {
+      "name": "Almond croissant",
+      "portion_desc": "one croissant",
+      "grams": 110,
+      "kcal": 440,
+      "protein_g": 9,
+      "carbs_g": 44,
+      "fat_g": 26,
+      "confidence": "high"
+    }
+  ],
+  "meal_type_guess": "snack",
+  "clarifying_question": "Was the latte made with whole, semi-skimmed or oat milk?"
+}

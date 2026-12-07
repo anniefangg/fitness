@@ -1,0 +1,115 @@
+import type { BottomTabBarProps } from 'expo-router/js-tabs';
+import { Pressable, StyleSheet, View } from 'react-native';
+import Svg, { Path } from 'react-native-svg';
+
+import { useTheme } from '@/theme';
+
+import { Text } from './Text';
+
+type GlyphName = 'leaf' | 'bowl';
+
+/** Which glyph each tab route draws. Routes not listed get no glyph, only a label. */
+const GLYPHS: Record<string, GlyphName> = { index: 'leaf', food: 'bowl' };
+
+/** Small lucide-style line glyphs drawn by hand, so no icon library is needed. */
+function Glyph({ name, color }: { name: GlyphName; color: string }) {
+  const stroke = {
+    stroke: color,
+    strokeWidth: 1.6,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    fill: 'none',
+  } as const;
+  return (
+    <Svg width={20} height={20} viewBox="0 0 24 24">
+      {name === 'leaf' ? (
+        <>
+          <Path
+            d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"
+            {...stroke}
+          />
+          <Path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12" {...stroke} />
+        </>
+      ) : (
+        <>
+          <Path d="M3 11h18a9 9 0 0 1-18 0Z" {...stroke} />
+          <Path d="M8 20h8" {...stroke} />
+          <Path d="M9.5 7.5c0-1 .8-1.3.8-2.3S9.5 4 9.5 3" {...stroke} />
+          <Path d="M14 7.5c0-1 .8-1.3.8-2.3S14 4 14 3" {...stroke} />
+        </>
+      )}
+    </Svg>
+  );
+}
+
+const hidden = (style: unknown) =>
+  (
+    StyleSheet.flatten(style as Parameters<typeof StyleSheet.flatten>[0]) as
+      { display?: string } | undefined
+  )?.display === 'none';
+
+/**
+ * The journal's tab bar: paper, one hairline on top, two lowercase mono labels.
+ * Routes with `tabBarItemStyle: { display: 'none' }` are kept out of the bar; when the
+ * focused route sets `tabBarStyle: { display: 'none' }` the bar steps aside entirely.
+ */
+export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
+  const t = useTheme();
+  const focused = state.routes[state.index];
+  const focusedOptions = focused ? descriptors[focused.key]?.options : undefined;
+  if (focusedOptions && hidden(focusedOptions.tabBarStyle)) return null;
+
+  const routes = state.routes.filter((r) => {
+    const d = descriptors[r.key];
+    return d !== undefined && !hidden(d.options.tabBarItemStyle);
+  });
+
+  return (
+    <View
+      role="tablist"
+      style={{
+        flexDirection: 'row',
+        backgroundColor: t.color.paper,
+        borderTopColor: t.color.line,
+        borderTopWidth: StyleSheet.hairlineWidth,
+        paddingBottom: insets.bottom,
+        paddingHorizontal: t.space.lg,
+      }}
+    >
+      {routes.map((route) => {
+        const active = focused?.key === route.key;
+        const { options } = descriptors[route.key];
+        const label = (
+          typeof options.title === 'string' ? options.title : route.name
+        ).toLowerCase();
+        const color = active ? t.color.ink : t.color.inkFaint;
+        const glyph = GLYPHS[route.name];
+        const onPress = () => {
+          const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
+          if (!active && !e.defaultPrevented) navigateToTab(route.key);
+        };
+        return (
+          <Pressable
+            key={route.key}
+            role="tab"
+            accessibilityState={{ selected: active }}
+            accessibilityLabel={label}
+            onPress={onPress}
+            onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
+            style={({ pressed }) => [styles.tab, { gap: t.space.xs, opacity: pressed ? 0.6 : 1 }]}
+          >
+            {glyph ? <Glyph name={glyph} color={color} /> : null}
+            <Text variant="label" style={[styles.lower, { color }]}>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
+  lower: { textTransform: 'lowercase' },
+});

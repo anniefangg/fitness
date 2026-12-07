@@ -1,0 +1,181 @@
+import { beforeEach, describe, expect, it, jest } from '@jest/globals';
+
+import * as dbModule from '../db';
+import type { DraftItem, Meal } from '../domain/types';
+import { useFood } from '../store';
+
+jest.mock('../db', () => ({
+  fetchGoals: jest.fn(),
+  fetchMeals: jest.fn(),
+  fetchSavedMeals: jest.fn(),
+  upsertTimezone: jest.fn(),
+  upsertGoals: jest.fn(),
+  insertDraft: jest.fn(),
+  confirmMeal: jest.fn(),
+  deleteMeal: jest.fn(),
+  signedPhotoUrl: jest.fn(),
+  currentUserId: jest.fn(),
+}));
+
+const mockDb = jest.mocked(dbModule);
+
+const meal = (
+  id: string,
+  status: Meal['status'] = 'confirmed',
+  eatenAt = '2026-12-03T12:00:00Z',
+): Meal => ({
+  id,
+  eaten_at: eatenAt,
+  meal_type: 'lunch',
+  source: 'photo',
+  status,
+  photo_paths: [],
+  note: null,
+  created_at: eatenAt,
+  updated_at: eatenAt,
+  items: [],
+});
+
+const draftItem: DraftItem = {
+  local_id: 'l1',
+  name: 'Eggs',
+  portion_desc: null,
+  grams: 100,
+  kcal: 150,
+  protein_g: 13,
+  carbs_g: 1,
+  fat_g: 10,
+  confidence: 'high',
+  item_source: 'ai',
+  barcode: null,
+  ai_original: null,
+  scale: 1,
+};
+
+describe('food store', () => {
+  beforeEach(() => {
+    jest.clearAllMocks();
+    useFood.getState().reset();
+    mockDb.upsertTimezone.mockImplementation(async () => undefined);
+  });
+
+  it('load() falls back to default goals and records the timezone', async () => {
+    mockDb.fetchGoals.mockResolvedValue(null);
+    mockDb.fetchMeals.mockResolvedValue([meal('m1')]);
+    mockDb.fetchSavedMeals.mockResolvedValue([]);
+    await useFood.getState().load();
+    const s = useFood.getState();
+    expect(s.loaded).toBe(true);
+    expect(s.error).toBeNull();
+    expect(s.goals).toEqual({ kcal: 1900, protein_g: 120, carbs_g: 200, fat_g: 65 });
+    expect(s.meals.map((m) => m.id)).toEqual(['m1']);
+    expect(mockDb.upsertTimezone).toHaveBeenCalledWith(
+      Intl.DateTimeFormat().resolvedOptions().timeZone,
+    );
+    // A 14-day window: [start of 13 days ago, start of tomorrow).
+    const [from, to] = mockDb.fetchMeals.mock.calls[0] as unknown as [string, string];
+    expect(Date.parse(to) - Date.parse(from)).toBeGreaterThanOrEqual(14 * 86_400_000 - 3_600_000);
+    expect(Date.parse(to) - Date.parse(from)).toBeLessThanOrEqual(14 * 86_400_000 + 3_600_000);
+  });
+
+  it('load() surfaces a friendly error', async () => {
+    mockDb.fetchGoals.mockRejectedValue(new Error('Couldn’t load your targets'));
+    mockDb.fetchMeals.mockResolvedValue([]);
+    mockDb.fetchSavedMeals.mockResolvedValue([]);
+    await useFood.getState().load();
+    expect(useFood.getState().error).toBe('Couldn’t load your targets');
+    expect(useFood.getState().loaded).toBe(true);
+  });
+
+  it('deleteMeal is optimistic and rolls back on failure', async () => {
+    useFood.setState({ meals: [meal('m1'), meal('m2')] });
+    mockDb.deleteMeal.mockRejectedValue(new Error('Couldn’t delete the meal'));
+    await expect(useFood.getState().deleteMeal('m1')).rejects.toThrow('Couldn’t delete the meal');
+    expect(useFood.getState().meals.map((m) => m.id)).toEqual(['m1', 'm2']);
+    mockDb.deleteMeal.mockImplementation(async () => undefined);
+    await useFood.getState().deleteMeal('m1');
+    expect(useFood.getState().meals.map((m) => m.id)).toEqual(['m2']);
+  });
+
+  it('confirmMeal replaces the draft with the server copy, or rolls back', async () => {
+    useFood.setState({ meals: [meal('m1', 'draft')] });
+    const patch = {
+      eaten_at: '2026-12-03T12:00:00Z',
+      meal_type: 'dinner' as const,
+      note: null,
+      items: [draftItem],
+    };
+    mockDb.confirmMeal.mockRejectedValue(new Error('Couldn’t save the meal'));
+    await expect(useFood.getState().confirmMeal('m1', patch)).rejects.toThrow(
+      'Couldn’t save the meal',
+    );
+    expect(useFood.getState().meals[0].status).toBe('draft');
+
+    const saved = { ...meal('m1'), meal_type: 'dinner' as const };
+    mockDb.confirmMeal.mockResolvedValue(saved);
+    await useFood.getState().confirmMeal('m1', patch);
+    expect(useFood.getState().meals[0]).toEqual(saved);
+  });
+
+  it('discardDraft refuses confirmed meals', async () => {
+    useFood.setState({ meals: [meal('m1')] });
+    await expect(useFood.getState().discardDraft('m1')).rejects.toThrow('Only drafts');
+    expect(mockDb.deleteMeal).not.toHaveBeenCalled();
+  });
+
+  it('relog inserts a relog draft, confirms it, and cleans up on failure', async () => {
+    mockDb.insertDraft.mockResolvedValue(meal('new', 'draft'));
+    mockDb.confirmMeal.mockResolvedValue(meal('new'));
+    const id = await useFood.getState().relog([draftItem], 'snack', '2026-12-03T15:00:00Z');
+    expect(id).toBe('new');
+    expect(mockDb.insertDraft).toHaveBeenCalledWith('relog', '2026-12-03T15:00:00Z', 'snack');
+    expect(useFood.getState().meals.map((m) => m.id)).toEqual(['new']);
+
+    mockDb.insertDraft.mockResolvedValue(meal('bad', 'draft'));
+    mockDb.confirmMeal.mockRejectedValue(new Error('nope'));
+    mockDb.deleteMeal.mockImplementation(async () => undefined);
+    await expect(useFood.getState().relog([draftItem], 'snack')).rejects.toThrow('nope');
+    expect(mockDb.deleteMeal).toHaveBeenCalledWith('bad');
+    expect(useFood.getState().meals.map((m) => m.id)).toEqual(['new']);
+  });
+
+  it('photoUrl caches signed urls for the session', async () => {
+    mockDb.signedPhotoUrl.mockResolvedValue('https://signed/1');
+    expect(await useFood.getState().photoUrl('u/m/0.jpg')).toBe('https://signed/1');
+    expect(await useFood.getState().photoUrl('u/m/0.jpg')).toBe('https://signed/1');
+    expect(mockDb.signedPhotoUrl).toHaveBeenCalledTimes(1);
+  });
+
+  it('lookupBarcode calls Open Food Facts with the agreed fields and user agent', async () => {
+    const fetchMock = jest
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            status: 1,
+            product: { product_name: 'Oats', nutriments: { 'energy-kcal_100g': 380 } },
+          }),
+          { status: 200 },
+        ),
+      );
+    const realFetch = globalThis.fetch;
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+    try {
+      const p = await useFood.getState().lookupBarcode('500 015 9484695');
+      expect(p?.name).toBe('Oats');
+      expect(p?.barcode).toBe('5000159484695');
+      const [url, init] = fetchMock.mock.calls[0];
+      expect(url).toBe(
+        'https://world.openfoodfacts.org/api/v2/product/5000159484695.json?fields=product_name,product_name_en,generic_name,brands,nutriments,serving_quantity',
+      );
+      expect((init?.headers as Record<string, string>)['User-Agent']).toBe(
+        'AnnieLifeOS/0.1 (personal)',
+      );
+
+      fetchMock.mockResolvedValue(new Response('{}', { status: 404 }));
+      expect(await useFood.getState().lookupBarcode('1')).toBeNull();
+    } finally {
+      globalThis.fetch = realFetch;
+    }
+  });
+});

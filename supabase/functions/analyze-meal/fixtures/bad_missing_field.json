@@ -1,0 +1,15 @@
+{
+  "items": [
+    {
+      "name": "Toast",
+      "portion_desc": "two slices",
+      "grams": 70,
+      "kcal": 180,
+      "protein_g": 6,
+      "carbs_g": 33,
+      "confidence": "high"
+    }
+  ],
+  "meal_type_guess": "breakfast",
+  "clarifying_question": null
+}

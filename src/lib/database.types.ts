@@ -71,6 +71,48 @@ isOneToOne: false
                   Relationships: [
                     
                   ]
+                },"food_ai_calls": {
+                  Row: {
+                    "calls": number,"day": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "calls"?: number,"day": string,"user_id"?: string
+                  }
+                  Update: {
+                    "calls"?: number,"day"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"food_goals": {
+                  Row: {
+                    "carbs_g": number,"created_at": string,"effective_from": string,"fat_g": number,"id": string,"kcal": number,"protein_g": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "carbs_g": number,"created_at"?: string,"effective_from"?: string,"fat_g": number,"id"?: string,"kcal": number,"protein_g": number,"user_id"?: string
+                  }
+                  Update: {
+                    "carbs_g"?: number,"created_at"?: string,"effective_from"?: string,"fat_g"?: number,"id"?: string,"kcal"?: number,"protein_g"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"food_profile": {
+                  Row: {
+                    "created_at": string,"timezone": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"timezone"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"timezone"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"goal": {
                   Row: {
                     "area_id": string | null,"cadence": Json | null,"composted_at": string | null,"created_at": string,"entry_id": string | null,"id": string,"metric": string | null,"status": Database["public"]['Enums']["goal_status"],"target_value": number | null,"title": string,"type": Database["public"]['Enums']["goal_type"] | null,"unit": string | null,"user_id": string
@@ -97,13 +139,88 @@ isOneToOne: false
       referencedColumns: ["id","user_id"]
     }
                   ]
+                },"meal_items": {
+                  Row: {
+                    "ai_original": Json | null,"barcode": string | null,"carbs_g": number,"confidence": string | null,"fat_g": number,"grams": number | null,"id": string,"item_source": string,"kcal": number,"meal_id": string,"name": string,"portion_desc": string | null,"position": number,"protein_g": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "ai_original"?: Json | null,"barcode"?: string | null,"carbs_g"?: number,"confidence"?: string | null,"fat_g"?: number,"grams"?: number | null,"id"?: string,"item_source": string,"kcal"?: number,"meal_id": string,"name": string,"portion_desc"?: string | null,"position"?: number,"protein_g"?: number,"user_id"?: string
+                  }
+                  Update: {
+                    "ai_original"?: Json | null,"barcode"?: string | null,"carbs_g"?: number,"confidence"?: string | null,"fat_g"?: number,"grams"?: number | null,"id"?: string,"item_source"?: string,"kcal"?: number,"meal_id"?: string,"name"?: string,"portion_desc"?: string | null,"position"?: number,"protein_g"?: number,"user_id"?: string
+                  }
+                  Relationships: [
+                    {
+      foreignKeyName: "meal_items_meal_id_user_id_fkey"
+      columns: ["meal_id","user_id"]
+isOneToOne: false
+      referencedRelation: "meals"
+      referencedColumns: ["id","user_id"]
+    }
+                  ]
+                },"meals": {
+                  Row: {
+                    "created_at": string,"eaten_at": string,"id": string,"meal_type": string,"note": string | null,"photo_paths": string[],"source": string,"status": string,"updated_at": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"eaten_at"?: string,"id"?: string,"meal_type": string,"note"?: string | null,"photo_paths"?: string[],"source": string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"eaten_at"?: string,"id"?: string,"meal_type"?: string,"note"?: string | null,"photo_paths"?: string[],"source"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"saved_meals": {
+                  Row: {
+                    "created_at": string,"id": string,"items": Json,"name": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "created_at"?: string,"id"?: string,"items"?: Json,"name": string,"user_id"?: string
+                  }
+                  Update: {
+                    "created_at"?: string,"id"?: string,"items"?: Json,"name"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 }
           }
           Views: {
-            [_ in never]: never
+            "daily_food_summary": {
+                  Row: {
+                    "carbs_g": number | null,"day": string | null,"fat_g": number | null,"kcal": number | null,"meal_count": number | null,"protein_g": number | null,"user_id": string | null
+                  }
+                  Relationships: [
+                    
+                  ]
+                }
           }
           Functions: {
-            "save_brain_dump":
+            "confirm_meal":
+{ Args: { "p_eaten_at": string,"p_items": Json,"p_meal_id": string,"p_meal_type": string,"p_note": string }; Returns: {
+              "created_at": string,
+"eaten_at": string,
+"id": string,
+"meal_type": string,
+"note": string | null,
+"photo_paths": string[],
+"source": string,
+"status": string,
+"updated_at": string,
+"user_id": string
+            }
+                          SetofOptions: {
+        from: "*"
+        to: "meals"
+        isOneToOne: true
+        isSetofReturn: false
+      } },"food_ai_call_allowed":
+{ Args: { "p_cap"?: number }; Returns: boolean
+                           },"save_brain_dump":
 { Args: { "p_items": Json,"p_raw_text": string,"p_summary": string }; Returns: {
               "area_id": string | null,
 "cadence": Json | null,

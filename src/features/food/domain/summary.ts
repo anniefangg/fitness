@@ -1,0 +1,106 @@
+/**
+ * Day and week rollups over confirmed meals. Pure; drafts never count.
+ */
+import { dayRange, localDayOf } from './day';
+import { sumMacros } from './nutrition';
+import type { AiItem, DaySummary, Macros, Meal, MealItemRow, WeekSummary } from './types';
+import { EMPTY_MACROS } from './types';
+
+export const mealMacros = (meal: Pick<Meal, 'items'>): Macros => sumMacros(meal.items);
+
+export const mealKcal = (meal: Pick<Meal, 'items'>): number => mealMacros(meal).kcal;
+
+/** "Eggs, sourdough + 1 more": the first two item names, then a count. */
+export const mealTitle = (meal: Pick<Meal, 'items' | 'note'>): string => {
+  const names = [...meal.items]
+    .sort((a, b) => a.position - b.position)
+    .map((i) => i.name.trim())
+    .filter((n) => n.length > 0);
+  if (names.length === 0) return meal.note?.trim() || 'Meal';
+  const [first, second, ...rest] = names;
+  const lead = second ? `${first}, ${second.charAt(0).toLowerCase()}${second.slice(1)}` : first;
+  return rest.length > 0 ? `${lead} + ${rest.length} more` : lead;
+};
+
+const emptyDay = (day: string): DaySummary => ({ ...EMPTY_MACROS, day, meal_count: 0 });
+
+/** Totals for one local day from confirmed meals only. */
+export const daySummary = (meals: readonly Meal[], day: string, tz: string): DaySummary => {
+  const onDay = meals.filter((m) => m.status === 'confirmed' && localDayOf(m.eaten_at, tz) === day);
+  const totals = sumMacros(onDay.flatMap((m) => m.items));
+  return { ...totals, day, meal_count: onDay.length };
+};
+
+const divide = (m: Macros, n: number): Macros =>
+  n === 0
+    ? { ...EMPTY_MACROS }
+    : {
+        kcal: Math.round(m.kcal / n),
+        protein_g: Math.round((m.protein_g / n) * 10) / 10,
+        carbs_g: Math.round((m.carbs_g / n) * 10) / 10,
+        fat_g: Math.round((m.fat_g / n) * 10) / 10,
+      };
+
+/** Fractions of energy from each macro (4/4/9 kcal per gram), summing to 1 or all 0. */
+export const macroSplit = (m: Macros): WeekSummary['split'] => {
+  const p = m.protein_g * 4;
+  const c = m.carbs_g * 4;
+  const f = m.fat_g * 9;
+  const total = p + c + f;
+  if (total <= 0) return { protein: 0, carbs: 0, fat: 0 };
+  return { protein: p / total, carbs: c / total, fat: f / total };
+};
+
+/** The 7 days ending at `endDay`, zero-filled, with an average over logged days only. */
+export const weekSummary = (meals: readonly Meal[], endDay: string, tz: string): WeekSummary => {
+  const confirmed = meals.filter((m) => m.status === 'confirmed');
+  const days = dayRange(endDay, 7).map((day) =>
+    confirmed.length === 0 ? emptyDay(day) : daySummary(confirmed, day, tz),
+  );
+  const logged = days.filter((d) => d.meal_count > 0);
+  const average = divide(sumMacros(logged), logged.length);
+  return { days, average, loggedDays: logged.length, split: macroSplit(average) };
+};
+
+export type CorrectionStats = {
+  /** Share (0..1) of AI items whose kcal or name the user changed. */
+  editedShare: number;
+  /** Mean |kcal - ai_original.kcal| over all AI items. */
+  meanAbsKcalCorrection: number;
+  /** AI items considered. */
+  n: number;
+};
+
+/**
+ * How often the AI estimate was corrected, for the debug page. Only items with
+ * an `ai_original` count; `since` is an ISO instant compared with the meal's
+ * eaten_at when meals are supplied, else all items are used.
+ */
+export const correctionStats = (
+  items: readonly MealItemRow[],
+  since: string,
+  meals?: readonly Pick<Meal, 'id' | 'eaten_at'>[],
+): CorrectionStats => {
+  const sinceMs = Date.parse(since);
+  const eatenAt = new Map((meals ?? []).map((m) => [m.id, Date.parse(m.eaten_at)]));
+  const ai: { item: MealItemRow; orig: AiItem }[] = [];
+  for (const item of items) {
+    if (!item.ai_original) continue;
+    const t = eatenAt.get(item.meal_id);
+    if (t == null || Number.isNaN(sinceMs) || t >= sinceMs)
+      ai.push({ item, orig: item.ai_original });
+  }
+  if (ai.length === 0) return { editedShare: 0, meanAbsKcalCorrection: 0, n: 0 };
+  let edited = 0;
+  let absSum = 0;
+  for (const { item, orig } of ai) {
+    const diff = Math.abs(item.kcal - orig.kcal);
+    absSum += diff;
+    if (diff >= 1 || item.name.trim().toLowerCase() !== orig.name.trim().toLowerCase()) edited += 1;
+  }
+  return {
+    editedShare: edited / ai.length,
+    meanAbsKcalCorrection: Math.round((absSum / ai.length) * 10) / 10,
+    n: ai.length,
+  };
+};

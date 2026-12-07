@@ -95,7 +95,7 @@ export const DEFAULT_GOALS: Macros = { kcal: 1900, protein_g: 120, carbs_g: 200,
 export type SavedMeal = {
   id: string;
   name: string;
-  items: Array<Omit<DraftItem, 'local_id' | 'scale' | 'ai_original'>>;
+  items: Omit<DraftItem, 'local_id' | 'scale' | 'ai_original'>[];
   created_at: string;
 };
 

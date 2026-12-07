@@ -1,0 +1,46 @@
+{
+  "items": [
+    {
+      "name": "Chicken tikka masala",
+      "portion_desc": "one restaurant portion, about half the plate",
+      "grams": 300,
+      "kcal": 450,
+      "protein_g": 32,
+      "carbs_g": 14,
+      "fat_g": 30,
+      "confidence": "medium"
+    },
+    {
+      "name": "Pilau rice",
+      "portion_desc": "a cupped-hands mound",
+      "grams": 180,
+      "kcal": 250,
+      "protein_g": 5,
+      "carbs_g": 52,
+      "fat_g": 2,
+      "confidence": "medium"
+    },
+    {
+      "name": "Plain naan",
+      "portion_desc": "one whole naan",
+      "grams": 120,
+      "kcal": 330,
+      "protein_g": 10,
+      "carbs_g": 58,
+      "fat_g": 6,
+      "confidence": "high"
+    },
+    {
+      "name": "Cooking oil and ghee in the curry",
+      "portion_desc": "about a tablespoon",
+      "grams": 14,
+      "kcal": 120,
+      "protein_g": 0,
+      "carbs_g": 0,
+      "fat_g": 14,
+      "confidence": "low"
+    }
+  ],
+  "meal_type_guess": "dinner",
+  "clarifying_question": null
+}

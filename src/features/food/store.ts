@@ -4,6 +4,9 @@
  */
 import { create } from 'zustand';
 
+import * as db from './db';
+import { parseOpenFoodFacts } from './domain/barcode';
+import { addDays, deviceTimeZone, guessMealType, localDayOf, startOfDayIso } from './domain/day';
 import type {
   AnalyzeRequest,
   AnalyzeResponse,
@@ -15,6 +18,7 @@ import type {
   MealType,
   SavedMeal,
 } from './domain/types';
+import { DEFAULT_GOALS } from './domain/types';
 
 export type MealPatch = {
   eaten_at: string; // ISO
@@ -59,29 +63,235 @@ export type FoodState = {
   photoUrl: (path: string) => Promise<string>;
 };
 
-const todo = (name: string) => async (): Promise<never> => {
-  throw new Error(`food store: ${name} not implemented yet`);
-};
+export const LOAD_DAYS = 14;
+export const OFF_FIELDS =
+  'product_name,product_name_en,generic_name,brands,nutriments,serving_quantity';
+export const OFF_USER_AGENT = 'AnnieLifeOS/0.1 (personal)';
 
-export const useFood = create<FoodState>(() => ({
-  goals: { kcal: 1900, protein_g: 120, carbs_g: 200, fat_g: 65 },
+/** Signed photo URLs for this session. Cleared on reset. */
+const urlCache = new Map<string, string>();
+
+const message = (e: unknown, fallback: string) =>
+  e instanceof Error && e.message ? e.message : fallback;
+
+/** Keep the list newest-first by eaten_at, matching what load() returns. */
+const byEatenDesc = (a: Meal, b: Meal) =>
+  a.eaten_at < b.eaten_at ? 1 : a.eaten_at > b.eaten_at ? -1 : 0;
+
+const upsertMeal = (meals: Meal[], meal: Meal): Meal[] =>
+  [...meals.filter((m) => m.id !== meal.id), meal].sort(byEatenDesc);
+
+/** A locally patched copy of a meal, for optimistic updates before the server answers. */
+const applyPatch = (meal: Meal, patch: MealPatch, status: Meal['status']): Meal => ({
+  ...meal,
+  eaten_at: patch.eaten_at,
+  meal_type: patch.meal_type,
+  note: patch.note,
+  status,
+  items: patch.items.map((it, position) => ({
+    id: it.local_id,
+    meal_id: meal.id,
+    name: it.name,
+    portion_desc: it.portion_desc,
+    grams: it.grams,
+    kcal: it.kcal,
+    protein_g: it.protein_g,
+    carbs_g: it.carbs_g,
+    fat_g: it.fat_g,
+    confidence: it.confidence,
+    item_source: it.item_source,
+    barcode: it.barcode,
+    ai_original: it.ai_original,
+    position,
+  })),
+});
+
+export const useFood = create<FoodState>((set, get) => ({
+  goals: { ...DEFAULT_GOALS },
   meals: [],
   saved: [],
   loaded: false,
   error: null,
-  load: todo('load'),
-  reset: () => {},
-  setGoals: todo('setGoals'),
-  createDraft: todo('createDraft'),
-  uploadPhoto: todo('uploadPhoto'),
-  analyze: todo('analyze'),
-  confirmMeal: todo('confirmMeal'),
-  updateMeal: todo('updateMeal'),
-  deleteMeal: todo('deleteMeal'),
-  discardDraft: todo('discardDraft'),
-  saveFavourite: todo('saveFavourite'),
-  removeFavourite: todo('removeFavourite'),
-  relog: todo('relog'),
-  lookupBarcode: todo('lookupBarcode'),
-  photoUrl: todo('photoUrl'),
+
+  reset: () => {
+    urlCache.clear();
+    set({ goals: { ...DEFAULT_GOALS }, meals: [], saved: [], loaded: false, error: null });
+  },
+
+  load: async () => {
+    const tz = deviceTimeZone();
+    const now = new Date().toISOString();
+    const today = localDayOf(now, tz);
+    const from = startOfDayIso(addDays(today, -(LOAD_DAYS - 1)), tz);
+    const to = startOfDayIso(addDays(today, 1), tz);
+    try {
+      const [goals, meals, saved] = await Promise.all([
+        db.fetchGoals(),
+        db.fetchMeals(from, to),
+        db.fetchSavedMeals(),
+      ]);
+      set({
+        goals: goals
+          ? {
+              kcal: goals.kcal,
+              protein_g: goals.protein_g,
+              carbs_g: goals.carbs_g,
+              fat_g: goals.fat_g,
+            }
+          : { ...DEFAULT_GOALS },
+        meals,
+        saved,
+        loaded: true,
+        error: null,
+      });
+    } catch (e) {
+      set({ error: message(e, 'Couldn’t load your food log'), loaded: true });
+      return;
+    }
+    // Best effort: the timezone only helps server-side reports.
+    db.upsertTimezone(tz).catch(() => undefined);
+  },
+
+  setGoals: async (goals) => {
+    const previous = get().goals;
+    set({ goals });
+    try {
+      await db.upsertGoals(goals, localDayOf(new Date().toISOString(), deviceTimeZone()));
+    } catch (e) {
+      set({ goals: previous });
+      throw e;
+    }
+  },
+
+  createDraft: async (source, eatenAt) => {
+    const at = eatenAt ?? new Date().toISOString();
+    const meal = await db.insertDraft(source, at, guessMealType(at, deviceTimeZone()));
+    set({ meals: upsertMeal(get().meals, meal) });
+    return meal.id;
+  },
+
+  uploadPhoto: async (mealId, localUri, index) => {
+    const userId = await db.currentUserId();
+    const path = await db.uploadPhoto(localUri, db.photoPath(userId, mealId, index));
+    const meal = get().meals.find((m) => m.id === mealId);
+    const photoPaths = meal ? [...meal.photo_paths.filter((p) => p !== path), path] : [path];
+    await db.setPhotoPaths(mealId, photoPaths);
+    if (meal) set({ meals: upsertMeal(get().meals, { ...meal, photo_paths: photoPaths }) });
+    return path;
+  },
+
+  analyze: (req) => db.analyzeMeal(req),
+
+  confirmMeal: async (mealId, patch) => {
+    const before = get().meals;
+    const existing = before.find((m) => m.id === mealId);
+    if (existing) set({ meals: upsertMeal(before, applyPatch(existing, patch, 'confirmed')) });
+    try {
+      const meal = await db.confirmMeal(mealId, patch);
+      set({ meals: upsertMeal(get().meals, meal) });
+    } catch (e) {
+      set({ meals: before });
+      throw e;
+    }
+  },
+
+  updateMeal: async (mealId, patch) => {
+    // Editing re-runs confirm_meal: it replaces the items and keeps the meal confirmed.
+    await get().confirmMeal(mealId, patch);
+  },
+
+  deleteMeal: async (mealId) => {
+    const before = get().meals;
+    set({ meals: before.filter((m) => m.id !== mealId) });
+    try {
+      await db.deleteMeal(mealId);
+    } catch (e) {
+      set({ meals: before });
+      throw e;
+    }
+  },
+
+  discardDraft: async (mealId) => {
+    const meal = get().meals.find((m) => m.id === mealId);
+    if (meal && meal.status !== 'draft') throw new Error('Only drafts can be discarded');
+    await get().deleteMeal(mealId);
+  },
+
+  saveFavourite: async (mealId, name) => {
+    const meal = get().meals.find((m) => m.id === mealId);
+    if (!meal) throw new Error('That meal isn’t loaded');
+    const items = meal.items.map((row) => ({
+      local_id: row.id,
+      name: row.name,
+      portion_desc: row.portion_desc,
+      grams: row.grams,
+      kcal: row.kcal,
+      protein_g: row.protein_g,
+      carbs_g: row.carbs_g,
+      fat_g: row.fat_g,
+      confidence: row.confidence,
+      item_source: row.item_source,
+      barcode: row.barcode,
+      ai_original: row.ai_original,
+      scale: 1,
+    }));
+    const saved = await db.insertSavedMeal(name.trim() || 'Saved meal', items);
+    set({ saved: [saved, ...get().saved.filter((s) => s.id !== saved.id)] });
+  },
+
+  removeFavourite: async (savedId) => {
+    const before = get().saved;
+    set({ saved: before.filter((s) => s.id !== savedId) });
+    try {
+      await db.deleteSavedMeal(savedId);
+    } catch (e) {
+      set({ saved: before });
+      throw e;
+    }
+  },
+
+  relog: async (items, mealType, eatenAt) => {
+    const at = eatenAt ?? new Date().toISOString();
+    const draft = await db.insertDraft('relog', at, mealType);
+    try {
+      const meal = await db.confirmMeal(draft.id, {
+        eaten_at: at,
+        meal_type: mealType,
+        note: null,
+        items: items.map((it) => ({ ...it, ai_original: null })),
+      });
+      set({ meals: upsertMeal(get().meals, meal) });
+      return meal.id;
+    } catch (e) {
+      // Don't leave an empty draft behind.
+      await db.deleteMeal(draft.id).catch(() => undefined);
+      throw e;
+    }
+  },
+
+  lookupBarcode: async (barcode) => {
+    const code = barcode.replace(/\D/g, '');
+    if (!code) return null;
+    let res: Response;
+    try {
+      res = await fetch(
+        `https://world.openfoodfacts.org/api/v2/product/${encodeURIComponent(code)}.json?fields=${OFF_FIELDS}`,
+        { headers: { 'User-Agent': OFF_USER_AGENT, Accept: 'application/json' } },
+      );
+    } catch {
+      throw new Error('Couldn’t reach Open Food Facts. Are you online?');
+    }
+    if (res.status === 404) return null;
+    if (!res.ok) throw new Error('Open Food Facts isn’t answering right now');
+    const json: unknown = await res.json();
+    return parseOpenFoodFacts(json, code);
+  },
+
+  photoUrl: async (path) => {
+    const cached = urlCache.get(path);
+    if (cached) return cached;
+    const url = await db.signedPhotoUrl(path);
+    urlCache.set(path, url);
+    return url;
+  },
 }));
