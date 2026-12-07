@@ -4,7 +4,9 @@
  */
 import { create } from 'zustand';
 
-import * as db from './db';
+import * as real from './db';
+import * as fake from './demo/db';
+import { isDemo } from './demo/isDemo';
 import { parseOpenFoodFacts } from './domain/barcode';
 import { addDays, deviceTimeZone, guessMealType, localDayOf, startOfDayIso } from './domain/day';
 import type {
@@ -19,6 +21,9 @@ import type {
   SavedMeal,
 } from './domain/types';
 import { DEFAULT_GOALS } from './domain/types';
+
+/** Demo mode swaps Supabase for the seeded in-memory module; both share db.ts's shape. */
+const db: typeof real = isDemo ? fake : real;
 
 export type MealPatch = {
   eaten_at: string; // ISO

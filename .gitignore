@@ -46,6 +46,7 @@ example
 .env
 .env.*
 !.env.example
+!.env.demo
 supabase/.temp
 supabase/.branches
 supabase/functions/.env

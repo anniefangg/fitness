@@ -1,11 +1,14 @@
 import { createClient } from '@supabase/supabase-js';
 import { AppState, Platform } from 'react-native';
 
+import { isDemo } from '@/features/food/demo/isDemo';
+
 import type { Database } from './database.types';
 import { largeSecureStore } from './secureStorage';
 
-const url = process.env.EXPO_PUBLIC_SUPABASE_URL;
-const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY;
+// Demo mode needs no backend; a placeholder client keeps the module shape without a network.
+const url = process.env.EXPO_PUBLIC_SUPABASE_URL || (isDemo ? 'https://demo.invalid' : undefined);
+const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY || (isDemo ? 'demo' : undefined);
 
 if (!url || !anonKey) {
   throw new Error(
