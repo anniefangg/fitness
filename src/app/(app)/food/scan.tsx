@@ -5,9 +5,8 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Breathing, Text } from '@/components';
-import { BarcodeFrame } from '@/features/food/components/entry/BarcodeFrame';
-import { EntryBar } from '@/features/food/components/entry/EntryBar';
+import { Breathing, Button, EntryBar, LinkLabel, Text } from '@/components';
+import { BarcodeFrame, OVERLAY } from '@/features/food/components/entry/BarcodeFrame';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { ProductSheet } from '@/features/food/components/entry/ProductSheet';
 import { useUndoLog } from '@/features/food/components/entry/UndoLine';
@@ -15,9 +14,7 @@ import { putAnalysis } from '@/features/food/components/log/analysisCache';
 import { deviceTimeZone, guessMealType } from '@/features/food/domain/day';
 import { newLocalId } from '@/features/food/domain/nutrition';
 import type { BarcodeProduct, DraftItem, Macros } from '@/features/food/domain/types';
-import { fmtLongDate } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
-import { useToday } from '@/hooks/useToday';
 import { useTheme } from '@/theme';
 
 const TZ = deviceTimeZone();
@@ -49,7 +46,6 @@ const barcodeItem = (product: BarcodeProduct, grams: number, macros: Macros): Dr
 /** Point the camera at a barcode; the product comes up as a sheet. */
 export default function ScanBarcode() {
   const t = useTheme();
-  const today = useToday();
   const [permission, requestPermission] = useCameraPermissions();
   const { lookupBarcode, createDraft, relog } = useFood();
   const undoLog = useUndoLog();
@@ -79,7 +75,7 @@ export default function ScanBarcode() {
     setPhase({ kind: 'scanning' });
   };
 
-  /** "add to today": logs it at once, relog-style, with an undo line. */
+  /** "add to today": logs it at once, relog-style, with an undo line in the bar. */
   const add = async (product: BarcodeProduct, grams: number, macros: Macros) => {
     setAdding(true);
     setAddError(null);
@@ -125,31 +121,41 @@ export default function ScanBarcode() {
 
   if (!permission) {
     return (
-      <EntryPage title="scan a barcode" bar={<EntryBar cancel={{ label: 'cancel', onPress: leave }} />}>
+      <EntryPage
+        title="scan a barcode"
+        bar={<EntryBar links={<LinkLabel label="cancel" onPress={leave} />} />}
+      >
         {null}
       </EntryPage>
     );
   }
 
   if (!permission.granted) {
+    const describe = () => router.replace('/food/text');
     return (
       <EntryPage
-        eyebrow={fmtLongDate(today)}
         title="the camera is off"
         bar={
-          <EntryBar
-            cancel={{ label: 'cancel', onPress: leave }}
-            secondary={
-              permission.canAskAgain
-                ? { label: 'describe it instead', onPress: () => router.replace('/food/text') }
-                : undefined
-            }
-            primary={
-              permission.canAskAgain
-                ? { label: 'allow the camera', onPress: () => requestPermission() }
-                : { label: 'describe it instead', onPress: () => router.replace('/food/text') }
-            }
-          />
+          permission.canAskAgain ? (
+            <EntryBar
+              // "cancel · describe it instead" and the pill don't fit at 375pt, so the
+              // second link takes the bar's line, never clipped.
+              line={
+                <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
+                  <LinkLabel label="describe it instead" onPress={describe} />
+                </View>
+              }
+              links={<LinkLabel label="cancel" onPress={leave} />}
+              primary={
+                <Button size="pill" label="allow the camera" onPress={() => requestPermission()} />
+              }
+            />
+          ) : (
+            <EntryBar
+              links={<LinkLabel label="cancel" onPress={leave} />}
+              primary={<Button size="pill" label="describe it instead" onPress={describe} />}
+            />
+          )
         }
       >
         <Text variant="body" tone="soft">
@@ -164,7 +170,7 @@ export default function ScanBarcode() {
   const looking = phase.kind === 'looking';
 
   return (
-    <View style={[styles.fill, { backgroundColor: t.color.ink }]}>
+    <View style={[styles.fill, { backgroundColor: OVERLAY.scrim }]}>
       <CameraView
         style={StyleSheet.absoluteFill}
         facing="back"
@@ -185,18 +191,20 @@ export default function ScanBarcode() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="close"
-          hitSlop={8}
+          hitSlop={t.space.sm}
           onPress={leave}
           style={({ pressed }) => [
             styles.close,
             {
+              width: t.size.row,
+              height: t.size.row,
               borderRadius: t.radius.pill,
-              backgroundColor: t.color.ink,
+              backgroundColor: OVERLAY.scrim,
               opacity: pressed ? 0.6 : 0.7,
             },
           ]}
         >
-          <Text variant="title" style={{ color: t.color.paperRaised, lineHeight: 26 }}>
+          <Text variant="title" style={{ color: OVERLAY.ink, lineHeight: 26 }}>
             ×
           </Text>
         </Pressable>
@@ -210,10 +218,10 @@ export default function ScanBarcode() {
             onPress={leave}
             style={({ pressed }) => [
               styles.cancel,
-              { paddingHorizontal: t.space.lg, opacity: pressed ? 0.6 : 1 },
+              { minHeight: t.size.row, paddingHorizontal: t.space.lg, opacity: pressed ? 0.6 : 1 },
             ]}
           >
-            <Text variant="label" style={[styles.lower, { color: t.color.paperRaised }]}>
+            <Text variant="label" style={{ color: OVERLAY.ink }}>
               cancel
             </Text>
           </Pressable>
@@ -238,7 +246,9 @@ export default function ScanBarcode() {
       {phase.kind === 'missing' || phase.kind === 'error' ? (
         <MissSheet
           code={phase.kind === 'missing' ? phase.code : null}
-          onPhotographLabel={() => router.replace('/food/log?mode=camera&hint=label')}
+          onPhotographLabel={(code) =>
+            router.replace(`/food/log?mode=camera&hint=label&barcode=${encodeURIComponent(code)}`)
+          }
           onTypeIt={() => router.replace('/food/text')}
           onScanAgain={scanAgain}
         />
@@ -250,7 +260,8 @@ export default function ScanBarcode() {
 type MissProps = {
   /** The code that wasn't found, or null when the lookup itself failed. */
   code: string | null;
-  onPhotographLabel: () => void;
+  /** Photograph the label; the code rides along so the item keeps its barcode. */
+  onPhotographLabel: (code: string) => void;
   onTypeIt: () => void;
   onScanAgain: () => void;
 };
@@ -276,29 +287,40 @@ function MissSheet({ code, onPhotographLabel, onTypeIt, onScanAgain }: MissProps
             : 'the lookup didn’t come back. try again, or type it?'}
         </Text>
         {code !== null ? (
-          <Text variant="mono" tone="faint">
+          <Text variant="mono" tone="soft">
             {code}
           </Text>
         ) : null}
       </View>
-      <EntryBar
-        edge={false}
-        cancel={{ label: 'scan again', onPress: onScanAgain }}
-        secondary={{ label: 'type it', onPress: onTypeIt }}
-        primary={
-          code !== null
-            ? { label: 'photograph the label', onPress: onPhotographLabel }
-            : { label: 'type it', onPress: onTypeIt }
-        }
-      />
+      {code !== null ? (
+        <EntryBar
+          edge={false}
+          // "scan again · type it" and a 232pt pill don't fit at 375pt: "type it" takes the line.
+          line={
+            <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
+              <LinkLabel label="type it" onPress={onTypeIt} />
+            </View>
+          }
+          links={<LinkLabel label="scan again" onPress={onScanAgain} />}
+          primary={
+            <Button size="pill" label="photograph the label" onPress={() => onPhotographLabel(code)} />
+          }
+        />
+      ) : (
+        <EntryBar
+          edge={false}
+          links={<LinkLabel label="scan again" onPress={onScanAgain} />}
+          primary={<Button size="pill" label="type it" onPress={onTypeIt} />}
+        />
+      )}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  cancel: { minHeight: 44, alignSelf: 'center', justifyContent: 'center' },
-  lower: { textTransform: 'lowercase' },
+  close: { alignItems: 'center', justifyContent: 'center' },
+  cancel: { alignSelf: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  lineLink: { alignSelf: 'flex-start' },
 });

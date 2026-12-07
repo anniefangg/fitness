@@ -1,8 +1,10 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Breathing, Rule, Screen, Text } from '@/components';
+import { Breathing, LinkLabel, LinkRow, Rule, Text } from '@/components';
+import { Dock, DOCK_HEIGHT } from '@/features/food/components/LogButton';
 import { TodayHeader } from '@/features/food/components/TodayHeader';
 import { MacroSplit, WeekChart } from '@/features/food/components/WeekChart';
 import { deviceTimeZone } from '@/features/food/domain/day';
@@ -22,7 +24,7 @@ const goToday = () => {
 export default function FoodWeek() {
   const t = useTheme();
   const today = useToday();
-  const { meals, goals, loaded, load } = useFood();
+  const { meals, goals, loaded, error, load } = useFood();
 
   useEffect(() => {
     if (!loaded) load().catch(() => {});
@@ -38,58 +40,84 @@ export default function FoodWeek() {
   };
 
   return (
-    <Screen scroll>
-      <TodayHeader
-        eyebrow={fmtSpan(first, last)}
-        title="this week"
-        links={[{ label: 'today', onPress: goToday }]}
-      />
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.fill, { backgroundColor: t.color.paper }]}
+    >
+      <ScrollView
+        contentContainerStyle={{
+          padding: t.space.lg,
+          gap: t.space.lg,
+          paddingBottom: DOCK_HEIGHT + t.space.lg,
+        }}
+      >
+        <TodayHeader eyebrow={fmtSpan(first, last)} title="this week" />
 
-      <Breathing active={!loaded}>
-        <View style={{ gap: t.space.xs }}>
-          <Text variant="figure">{week.loggedDays > 0 ? fmtKcal(week.average.kcal) : '–'}</Text>
-          <Text variant="caption" tone="soft">
-            {week.loggedDays > 0
-              ? `a day, on average · ${fmtCount(week.loggedDays, 'day')} written`
-              : 'nothing written this week yet'}
+        <Breathing active={!loaded}>
+          <View style={{ gap: t.space.xs }}>
+            <Text variant="figure">{week.loggedDays > 0 ? fmtKcal(week.average.kcal) : '–'}</Text>
+            <Text variant="caption" tone="soft">
+              {week.loggedDays > 0
+                ? `a day, on average · ${fmtCount(week.loggedDays, 'day')} written`
+                : error
+                  ? 'the week couldn’t be read'
+                  : 'nothing written this week yet'}
+            </Text>
+          </View>
+        </Breathing>
+
+        {error ? (
+          <Text variant="note" tone="soft">
+            {error}
           </Text>
+        ) : null}
+
+        <View style={{ gap: t.space.lg }}>
+          <WeekChart days={week.days} target={goals.kcal} today={today} onPressDay={openDay} />
+          <MacroSplit split={week.split} />
         </View>
-      </Breathing>
 
-      <View style={{ gap: t.space.lg }}>
-        <WeekChart days={week.days} target={goals.kcal} today={today} onPressDay={openDay} />
-        <MacroSplit split={week.split} />
-      </View>
+        <View>
+          {week.days.map((d, i) => {
+            const isToday = d.day === today;
+            return (
+              <View key={d.day}>
+                {i > 0 ? <Rule /> : null}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${fmtShortDate(d.day)}, ${d.meal_count > 0 ? `${fmtKcal(d.kcal)} kcal` : 'nothing written'}`}
+                  onPress={() => openDay(d.day)}
+                  style={({ pressed }) => ({
+                    flexDirection: 'row',
+                    justifyContent: 'space-between',
+                    alignItems: 'center',
+                    minHeight: t.size.row,
+                    opacity: pressed ? 0.6 : 1,
+                  })}
+                >
+                  <Text variant="mono" tone={isToday ? 'ink' : 'faint'}>
+                    {fmtShortDate(d.day)}
+                  </Text>
+                  <Text variant="mono" tone={isToday ? 'ink' : 'soft'}>
+                    {d.meal_count > 0 ? fmtKcal(d.kcal) : ''}
+                  </Text>
+                </Pressable>
+              </View>
+            );
+          })}
+        </View>
+      </ScrollView>
 
-      <View>
-        {week.days.map((d, i) => {
-          const isToday = d.day === today;
-          return (
-            <View key={d.day}>
-              {i > 0 ? <Rule /> : null}
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`${fmtShortDate(d.day)}, ${d.meal_count > 0 ? `${fmtKcal(d.kcal)} kcal` : 'nothing written'}`}
-                onPress={() => openDay(d.day)}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  minHeight: 44,
-                  opacity: pressed ? 0.6 : 1,
-                })}
-              >
-                <Text variant="mono" tone={isToday ? 'ink' : 'faint'}>
-                  {fmtShortDate(d.day)}
-                </Text>
-                <Text variant="mono" tone={isToday ? 'ink' : 'soft'}>
-                  {d.meal_count > 0 ? fmtKcal(d.kcal) : ''}
-                </Text>
-              </Pressable>
-            </View>
-          );
-        })}
-      </View>
-    </Screen>
+      <Dock
+        links={
+          <LinkRow>
+            <LinkLabel label="today" onPress={goToday} />
+            <LinkLabel label="targets" onPress={() => router.push('/food/goals')} />
+          </LinkRow>
+        }
+      />
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

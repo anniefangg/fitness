@@ -13,11 +13,9 @@ type Props = {
   onChange: (value: string) => void;
 };
 
-/** The label column: wide enough for "protein", so every field shares one left edge. */
-export const LABEL_COLUMN = 88;
-
 /**
- * One target: lowercase label, a numeric field, and its unit in mono. The field shows
+ * One target: lowercase label (an 88pt column, so every field shares one left edge),
+ * a numeric field, and its unit in mono. The field shows
  * "1,900" at rest and bare digits while editing; focusing selects the whole number.
  */
 export function GoalField({ label, unit, value, onChange }: Props) {
@@ -26,7 +24,7 @@ export function GoalField({ label, unit, value, onChange }: Props) {
   const shown = focused || value === '' ? value : fmtKcal(Number(value));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-      <Text variant="label" tone="soft" style={{ width: LABEL_COLUMN, flexShrink: 0 }}>
+      <Text variant="label" tone="soft" style={{ width: t.size.labelColumn, flexShrink: 0 }}>
         {label}
       </Text>
       <TextField

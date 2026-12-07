@@ -11,14 +11,22 @@ export const mealMacros = (meal: Pick<Meal, 'items'>): Macros => sumMacros(meal.
 export const mealKcal = (meal: Pick<Meal, 'items'>): number => mealMacros(meal).kcal;
 
 /** "Eggs, sourdough + 1 more": the first two item names, then a count. */
+/**
+ * The journal speaks in lowercase, so an item name drops its capital: "Grilled chicken" →
+ * "grilled chicken". A name with a capital *after* its first letter is a brand or a proper
+ * noun ("Pret Chicken & Avocado Sandwich", "McVitie's") and keeps its case as typed.
+ */
+const lowerFirst = (name: string): string =>
+  /[A-Z]/.test(name.slice(1)) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+
 export const mealTitle = (meal: Pick<Meal, 'items' | 'note'>): string => {
   const names = [...meal.items]
     .sort((a, b) => a.position - b.position)
-    .map((i) => i.name.trim())
+    .map((i) => lowerFirst(i.name.trim()))
     .filter((n) => n.length > 0);
-  if (names.length === 0) return meal.note?.trim() || 'Meal';
+  if (names.length === 0) return meal.note?.trim() || 'meal';
   const [first, second, ...rest] = names;
-  const lead = second ? `${first}, ${second.charAt(0).toLowerCase()}${second.slice(1)}` : first;
+  const lead = second ? `${first}, ${second}` : first;
   return rest.length > 0 ? `${lead} + ${rest.length} more` : lead;
 };
 

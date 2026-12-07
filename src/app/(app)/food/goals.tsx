@@ -1,16 +1,15 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
-import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, LinkLabel, Text } from '@/components';
+import { Button, EntryBar, LinkLabel, LinkRow, Text } from '@/components';
 import { GoalField } from '@/features/food/components/GoalField';
 import { TodayHeader } from '@/features/food/components/TodayHeader';
 import { deviceTimeZone } from '@/features/food/domain/day';
 import type { Macros } from '@/features/food/domain/types';
-import { fmtLongDate, fmtZoneCity } from '@/features/food/format';
+import { fmtZoneCity } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
-import { useToday } from '@/hooks/useToday';
 import { useTheme } from '@/theme';
 
 const TZ = deviceTimeZone();
@@ -34,11 +33,9 @@ const leave = () => {
   else router.replace('/food');
 };
 
-/** The day's targets. Hides the tab bar and owns the one bottom bar: cancel, then save. */
+/** The targets. A flow screen: no eyebrow (targets aren't for a day), one EntryBar: cancel · save. */
 export default function FoodGoals() {
   const t = useTheme();
-  const insets = useSafeAreaInsets();
-  const today = useToday();
   const { goals, setGoals } = useFood();
   const [text, setText] = useState(() => toText(goals));
   const [busy, setBusy] = useState(false);
@@ -66,7 +63,10 @@ export default function FoodGoals() {
   };
 
   return (
-    <SafeAreaView style={[styles.fill, { backgroundColor: t.color.paper }]}>
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.fill, { backgroundColor: t.color.paper }]}
+    >
       <KeyboardAvoidingView
         style={styles.fill}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -75,7 +75,7 @@ export default function FoodGoals() {
           contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}
           keyboardShouldPersistTaps="handled"
         >
-          <TodayHeader eyebrow={fmtLongDate(today)} title="targets" />
+          <TodayHeader title="targets" />
 
           <Text variant="note" tone="soft">
             these are yours to change whenever.
@@ -104,25 +104,22 @@ export default function FoodGoals() {
           ) : null}
         </ScrollView>
 
-        <View
-          style={{
-            flexDirection: 'row',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            paddingHorizontal: t.space.lg,
-            paddingTop: t.space.md,
-            paddingBottom: Math.max(insets.bottom, t.space.md),
-          }}
-        >
-          <LinkLabel label="cancel" onPress={leave} disabled={busy} />
-          <Button
-            label="save"
-            size="pill"
-            busy={busy}
-            disabled={!changed || !valid}
-            onPress={save}
-          />
-        </View>
+        <EntryBar
+          links={
+            <LinkRow>
+              <LinkLabel label="cancel" onPress={leave} disabled={busy} />
+            </LinkRow>
+          }
+          primary={
+            <Button
+              label="save"
+              size="pill"
+              busy={busy}
+              disabled={!changed || !valid}
+              onPress={save}
+            />
+          }
+        />
       </KeyboardAvoidingView>
     </SafeAreaView>
   );

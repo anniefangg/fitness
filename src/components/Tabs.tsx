@@ -5,6 +5,7 @@ import Svg, { Path } from 'react-native-svg';
 import { useTheme } from '@/theme';
 
 import { Text } from './Text';
+import { Voice } from './Voice';
 
 type GlyphName = 'leaf' | 'bowl';
 
@@ -103,12 +104,17 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
             accessibilityLabel={label}
             onPress={onPress}
             onLongPress={() => emitter.emit({ type: 'tabLongPress', target: route.key })}
-            style={({ pressed }) => [styles.tab, { gap: t.space.xs, opacity: pressed ? 0.6 : 1 }]}
+            style={({ pressed }) => [
+              styles.tab,
+              { minHeight: t.size.tabBar, gap: t.space.xs, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
             {glyph ? <Glyph name={glyph} color={color} /> : null}
-            <Text variant="label" style={[styles.lower, { color }]}>
-              {label}
-            </Text>
+            <Voice labelCase="lower">
+              <Text variant="label" style={{ color }}>
+                {label}
+              </Text>
+            </Voice>
           </Pressable>
         );
       })}
@@ -117,6 +123,5 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
 }
 
 const styles = StyleSheet.create({
-  tab: { flex: 1, minHeight: 56, alignItems: 'center', justifyContent: 'center' },
-  lower: { textTransform: 'lowercase' },
+  tab: { flex: 1, alignItems: 'center', justifyContent: 'center' },
 });

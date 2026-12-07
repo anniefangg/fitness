@@ -7,7 +7,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, LinkLabel, Screen, Text } from '@/components';
+import { Button, EntryBar, LinkLabel, Screen, Text } from '@/components';
+import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { AnalyzingState } from '@/features/food/components/log/AnalyzingState';
 import {
   type CachedAnalysis,
@@ -15,7 +16,9 @@ import {
   getAnalysis,
 } from '@/features/food/components/log/analysisCache';
 import { takePhoto } from '@/features/food/components/log/camera';
+import { EditorSkeleton } from '@/features/food/components/log/EditorSkeleton';
 import { type AddedPhoto, MealEditor } from '@/features/food/components/log/MealEditor';
+import { useArmed } from '@/features/food/components/log/useArmed';
 import { aiItemToDraft, draftFromRow } from '@/features/food/domain/nutrition';
 import { prepareForUpload } from '@/features/food/photo';
 import { useFood } from '@/features/food/store';
@@ -36,6 +39,7 @@ export default function LogResults() {
   const [photos, setPhotos] = useState<string[] | null>(null);
   const [reading, setReading] = useState<Reading>('idle');
   const readOnce = useRef(false);
+  const discard = useArmed();
   const meal = meals.find((m) => m.id === mealId);
 
   useEffect(() => {
@@ -146,22 +150,39 @@ export default function LogResults() {
     );
   }
 
-  if (!meal || photos === null) return <Screen>{null}</Screen>;
+  // Breathing paper while the meal and its signed photo URLs come back, never a blank page.
+  if (!meal || photos === null) return <EditorSkeleton photo={(meal?.photo_paths.length ?? 1) > 0} />;
 
   if (needsReading && reading === 'failed') {
     return (
-      <Screen>
-        <View style={styles.fill} />
-        <Text variant="body">couldn’t read that one. try again, or describe it?</Text>
-        <View style={[styles.actions, { gap: t.space.md }]}>
-          <LinkLabel label="discard" tone="faint" onPress={() => void onDiscard()} />
-          <LinkLabel
-            label="describe it"
-            onPress={() => router.replace(`/food/text?mealId=${mealId}`)}
+      <EntryPage
+        title="couldn’t read that one"
+        bar={
+          <EntryBar
+            // "discard · describe it" beside the pill overruns 375pt: "describe it" takes the line.
+            line={
+              <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
+                <LinkLabel
+                  label="describe it"
+                  onPress={() => router.replace(`/food/text?mealId=${mealId}`)}
+                />
+              </View>
+            }
+            links={
+              <LinkLabel
+                label={discard.armed ? 'tap again to discard' : 'discard'}
+                tone={discard.armed ? 'ink' : 'soft'}
+                onPress={() => discard.press(() => void onDiscard())}
+              />
+            }
+            primary={<Button size="pill" label="try again" onPress={() => void read()} />}
           />
-          <Button label="try again" onPress={() => void read()} />
-        </View>
-      </Screen>
+        }
+      >
+        <Text variant="body" tone="soft">
+          try again, or describe it in words? the photo stays until you decide.
+        </Text>
+      </EntryPage>
     );
   }
 
@@ -190,6 +211,5 @@ export default function LogResults() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  lineLink: { alignSelf: 'flex-start' },
 });

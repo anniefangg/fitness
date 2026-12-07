@@ -12,8 +12,9 @@ type Props = {
 export const HAIRLINE_HEIGHT = 2;
 
 /**
- * A thin "eaten vs target" bar. It never changes colour and never overflows:
- * past the target it is full, and that is all it says.
+ * A thin "eaten vs target" bar on a `line` track (quiet but visible: paperSunken
+ * was 1.1:1). It never changes colour and never overflows: past the target it is
+ * full, and that is all it says.
  */
 export function Hairline({ fill, color }: Props) {
   const t = useTheme();
@@ -25,7 +26,7 @@ export function Hairline({ fill, color }: Props) {
       style={{
         height: HAIRLINE_HEIGHT,
         borderRadius: HAIRLINE_HEIGHT,
-        backgroundColor: t.color.paperSunken,
+        backgroundColor: t.color.line,
         overflow: 'hidden',
       }}
     >

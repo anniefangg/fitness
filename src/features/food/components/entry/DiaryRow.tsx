@@ -2,6 +2,7 @@ import { type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Breathing, Text } from '@/components';
+import { Thumb } from '@/features/food/components/MealCard';
 import { fmtKcal } from '@/features/food/format';
 import { useTheme } from '@/theme';
 
@@ -11,6 +12,12 @@ type Props = {
   /** Small italic line under the title: "yesterday", "wed 3 dec". */
   caption?: ReactNode;
   kcal: number;
+  /**
+   * The meal's first photo path. Pass `null` for a row with no photo in a list that
+   * has them (the 44pt slot stays reserved so kcal lines up); omit it for lists
+   * that never show photos (favourites).
+   */
+  thumb?: string | null;
   onPress: () => void;
   onLongPress?: () => void;
   accessibilityLabel: string;
@@ -22,17 +29,16 @@ type Props = {
   disabled?: boolean;
 };
 
-export const ROW_MIN_HEIGHT = 52;
-
 /**
- * A time-less diary row, like a meal on Today's page: serif title, caption,
- * bare kcal right-aligned in mono, a hairline under it. The unit is written
- * once per page in a caption, never on the row.
+ * A time-less diary row, like a meal on Today's page: serif title, caption, bare kcal
+ * right-aligned in its own column, an optional thumbnail, a hairline under it. The
+ * unit is written once per page in a caption, never on the row.
  */
 export function DiaryRow({
   title,
   caption,
   kcal,
+  thumb,
   onPress,
   onLongPress,
   accessibilityLabel,
@@ -55,8 +61,9 @@ export function DiaryRow({
         style={({ pressed }) => [
           styles.row,
           {
+            minHeight: t.size.sheetRow,
             gap: t.space.md,
-            paddingVertical: t.space.sm + 2,
+            paddingVertical: t.space.sm + t.space.xs / 2,
             paddingHorizontal: armed ? t.space.sm : 0,
             marginHorizontal: armed ? -t.space.sm : 0,
             borderRadius: t.radius.sm,
@@ -80,9 +87,10 @@ export function DiaryRow({
             )
           ) : null}
         </View>
-        <Text variant="mono" tone="soft" style={styles.kcal}>
+        <Text variant="mono" tone="soft" style={[styles.kcal, { width: t.size.kcalColumn }]}>
           {fmtKcal(kcal)}
         </Text>
+        {thumb !== undefined ? <Thumb path={thumb ?? undefined} /> : null}
       </Pressable>
     </Breathing>
   );
@@ -90,7 +98,6 @@ export function DiaryRow({
 
 const styles = StyleSheet.create({
   row: {
-    minHeight: ROW_MIN_HEIGHT,
     flexDirection: 'row',
     alignItems: 'center',
     borderBottomWidth: StyleSheet.hairlineWidth,

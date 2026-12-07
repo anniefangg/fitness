@@ -3,8 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Text } from '@/components';
-import { EntryBar } from '@/features/food/components/entry/EntryBar';
+import { Button, EntryBar, LinkLabel, Text } from '@/components';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { FavouriteRow } from '@/features/food/components/entry/FavouriteRow';
 import { RecentMealRow } from '@/features/food/components/entry/RecentMealRow';
@@ -18,7 +17,6 @@ import {
 import { draftFromRow, newLocalId } from '@/features/food/domain/nutrition';
 import { mealKcal, mealTitle } from '@/features/food/domain/summary';
 import type { DraftItem, Meal } from '@/features/food/domain/types';
-import { fmtLongDate } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
 import { useToday } from '@/hooks/useToday';
 import { useTheme } from '@/theme';
@@ -51,9 +49,9 @@ const done = () =>
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
 /**
- * Log something you've had before: a favourite or a meal from the last
- * fortnight. One tap logs it; a quiet "logged · undo" line sits at the top
- * for five seconds, and the page stays so another can be added.
+ * Log something you've had before: a favourite or a meal from the last fortnight.
+ * One tap logs it; "logged · undo" sits in the bar by the thumb until "done" or undo,
+ * and the page stays so another can be added.
  */
 export default function Relog() {
   const t = useTheme();
@@ -100,33 +98,46 @@ export default function Relog() {
     else router.replace('/food');
   };
 
+  const busy = busyId !== null;
+
   return (
     <EntryPage
       scroll
-      eyebrow={fmtLongDate(today)}
       title="log it again"
-      notice={
-        <UndoLine
-          logged={undoLog.logged}
-          undoing={undoLog.undoing}
-          error={undoLog.error}
-          onUndo={undoLog.undo}
-        />
-      }
       bar={
-        loggedAny ? (
-          <EntryBar primary={{ label: 'done', onPress: leave, disabled: busyId !== null }} />
-        ) : (
-          <EntryBar cancel={{ label: 'cancel', onPress: leave, disabled: busyId !== null }} />
-        )
+        <EntryBar
+          line={
+            <UndoLine
+              logged={undoLog.logged}
+              undoing={undoLog.undoing}
+              error={undoLog.error}
+              onUndo={undoLog.undo}
+            />
+          }
+          links={
+            loggedAny ? undefined : (
+              <LinkLabel
+                label="cancel"
+                onPress={leave}
+                disabled={busy}
+                style={busy ? styles.off : undefined}
+              />
+            )
+          }
+          primary={
+            loggedAny ? (
+              <Button size="pill" label="done" onPress={leave} disabled={busy} />
+            ) : undefined
+          }
+        />
       }
     >
       <View style={{ gap: t.space.sm }}>
         <View style={[styles.sectionRow, { gap: t.space.sm }]}>
-          <Text variant="label" tone="soft" style={styles.lower}>
+          <Text variant="label" tone="soft">
             favourites
           </Text>
-          <Text variant="caption" tone="faint">
+          <Text variant="caption" tone="soft">
             kcal
           </Text>
         </View>
@@ -141,7 +152,7 @@ export default function Relog() {
               name={s.name}
               kcal={s.items.reduce((sum, i) => sum + i.kcal, 0)}
               busy={busyId === s.id}
-              disabled={busyId !== null && busyId !== s.id}
+              disabled={busy && busyId !== s.id}
               onPress={() =>
                 logAgain(
                   s.id,
@@ -161,12 +172,12 @@ export default function Relog() {
       </View>
 
       <View style={{ gap: t.space.sm }}>
-        <Text variant="label" tone="soft" style={styles.lower}>
+        <Text variant="label" tone="soft">
           recent
         </Text>
         {loaded && recent.length === 0 ? (
           <Text variant="note" tone="soft">
-            the last fortnight is still blank; the first meal you log will show up here.
+            the first meal you log will show up here.
           </Text>
         ) : null}
         {recent.map((m) => (
@@ -175,8 +186,9 @@ export default function Relog() {
             title={mealTitle(m)}
             dayLabel={formatDayLabel(localDayOf(m.eaten_at, TZ), today)}
             kcal={mealKcal(m)}
+            thumb={m.photo_paths[0] ?? null}
             busy={busyId === m.id}
-            disabled={busyId !== null && busyId !== m.id}
+            disabled={busy && busyId !== m.id}
             onPress={() =>
               logAgain(
                 m.id,
@@ -199,5 +211,5 @@ export default function Relog() {
 
 const styles = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  lower: { textTransform: 'lowercase' },
+  off: { opacity: 0.4 },
 });

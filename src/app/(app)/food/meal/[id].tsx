@@ -6,14 +6,13 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { LinkLabel, Screen, Text, TextField } from '@/components';
+import { LinkLabel, LinkRow, Screen, Text, TextField } from '@/components';
+import { EditorSkeleton } from '@/features/food/components/log/EditorSkeleton';
 import { MealEditor } from '@/features/food/components/log/MealEditor';
+import { useArmed } from '@/features/food/components/log/useArmed';
 import { draftFromRow } from '@/features/food/domain/nutrition';
 import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
-
-/** How long "tap again to delete" stays armed. */
-const ARMED_MS = 4000;
 
 export default function MealDetail() {
   const t = useTheme();
@@ -24,18 +23,12 @@ export default function MealDetail() {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const [saved, setSaved] = useState(false);
-  const [armed, setArmed] = useState(false);
+  const remove = useArmed();
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
-
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), ARMED_MS);
-    return () => clearTimeout(timer);
-  }, [armed]);
 
   const paths = meal?.photo_paths;
   useEffect(() => {
@@ -60,7 +53,8 @@ export default function MealDetail() {
     );
   }
 
-  if (!meal || photos === null) return <Screen>{null}</Screen>;
+  // Breathing paper while the signed photo URLs come back, never a blank page.
+  if (!meal || photos === null) return <EditorSkeleton photo={(meal?.photo_paths.length ?? 1) > 0} />;
 
   const favourite = async () => {
     const n = name.trim();
@@ -75,12 +69,7 @@ export default function MealDetail() {
     }
   };
 
-  const remove = async () => {
-    if (!armed) {
-      setArmed(true);
-      return;
-    }
-    setArmed(false);
+  const deleteIt = async () => {
     setError(null);
     try {
       await deleteMeal(id);
@@ -110,7 +99,7 @@ export default function MealDetail() {
       footer={
         <View style={{ gap: t.space.sm, paddingTop: t.space.md }}>
           {naming ? (
-            <View style={[styles.row, { gap: t.space.sm }]}>
+            <View style={[styles.row, { gap: t.space.md }]}>
               <TextField
                 value={name}
                 onChangeText={setName}
@@ -121,12 +110,15 @@ export default function MealDetail() {
                 onSubmitEditing={favourite}
                 style={styles.fill}
               />
-              <LinkLabel label="keep" tone="ink" disabled={!name.trim()} onPress={favourite} />
-              <LinkLabel label="not now" tone="faint" onPress={() => setNaming(false)} />
+              <LinkRow>
+                <LinkLabel label="keep" tone="ink" disabled={!name.trim()} onPress={favourite} />
+                <LinkLabel label="not now" onPress={() => setNaming(false)} />
+              </LinkRow>
             </View>
           ) : (
-            <View style={[styles.row, { gap: t.space.lg }]}>
-              {saved ? (
+            <LinkRow>
+              {/* Armed, the delete link takes the row: both phrases don't fit at 375pt. */}
+              {remove.armed ? null : saved ? (
                 <Text variant="caption" tone="soft">
                   kept as a favourite
                 </Text>
@@ -134,11 +126,11 @@ export default function MealDetail() {
                 <LinkLabel label="save as favourite" onPress={() => setNaming(true)} />
               )}
               <LinkLabel
-                label={armed ? 'tap again to delete' : 'delete this meal'}
-                tone={armed ? 'ink' : 'faint'}
-                onPress={() => void remove()}
+                label={remove.armed ? 'tap again to delete' : 'delete this meal'}
+                tone={remove.armed ? 'ink' : 'soft'}
+                onPress={() => remove.press(() => void deleteIt())}
               />
-            </View>
+            </LinkRow>
           )}
           {error ? (
             <Text variant="note" tone="soft">

@@ -29,6 +29,6 @@ describe('palettes', () => {
     const p = palettes[scheme];
     expect(contrast(p.ink, p.paper)).toBeGreaterThanOrEqual(7);
     expect(contrast(p.inkSoft, p.paper)).toBeGreaterThanOrEqual(4.5);
-    expect(contrast(p.accentInk, p.accent)).toBeGreaterThanOrEqual(3);
+    expect(contrast(p.accentInk, p.accent)).toBeGreaterThanOrEqual(4.5);
   });
 });

@@ -6,10 +6,11 @@ import { Text } from './Text';
 
 type Props = Omit<PressableProps, 'children'> & {
   label: string;
-  tone?: 'ink' | 'soft' | 'faint' | 'accent';
+  /** `soft` by default; never faint (2.4:1 in light). Faint ink is for decoration only. */
+  tone?: 'ink' | 'soft' | 'accent';
 };
 
-/** A quiet lowercase mono link ("week", "goals", "finish") with a 44pt hit area. */
+/** A quiet lowercase mono link ("week", "targets", "finish") with a 44pt hit area. */
 export function LinkLabel({ label, tone = 'soft', style, ...rest }: Props) {
   const t = useTheme();
   return (
@@ -19,12 +20,12 @@ export function LinkLabel({ label, tone = 'soft', style, ...rest }: Props) {
       hitSlop={t.space.sm}
       style={(state) => [
         styles.base,
-        { paddingHorizontal: t.space.xs, opacity: state.pressed ? 0.6 : 1 },
+        { minHeight: t.size.row, paddingHorizontal: t.space.xs, opacity: state.pressed ? 0.6 : 1 },
         typeof style === 'function' ? style(state) : style,
       ]}
       {...rest}
     >
-      <Text variant="label" tone={tone} style={styles.lower}>
+      <Text variant="label" tone={tone}>
         {label}
       </Text>
     </Pressable>
@@ -32,6 +33,5 @@ export function LinkLabel({ label, tone = 'soft', style, ...rest }: Props) {
 }
 
 const styles = StyleSheet.create({
-  base: { minHeight: 44, justifyContent: 'center' },
-  lower: { textTransform: 'lowercase' },
+  base: { justifyContent: 'center' },
 });

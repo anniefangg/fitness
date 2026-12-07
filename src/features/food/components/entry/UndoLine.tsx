@@ -1,43 +1,30 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { LinkLabel, Text } from '@/components';
 import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
 
-export const UNDO_MS = 5000;
-
 export type Logged = { mealId: string; name: string };
 
 /**
- * Keeps the meal that was just logged for five seconds so it can be undone.
- * `undo` deletes it through the store; the line clears itself afterwards or
- * when the timer runs out.
+ * Keeps the meal that was just logged so it can be undone. The line lives in the
+ * page's bottom bar and stays until "done", undo, or the next log replaces it; it
+ * never races a clock. `undo` deletes the meal through the store.
  */
 export function useUndoLog() {
   const deleteMeal = useFood((s) => s.deleteMeal);
   const [logged, setLogged] = useState<Logged | null>(null);
   const [undoing, setUndoing] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
-
-  const clearTimer = () => {
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = null;
-  };
-
-  useEffect(() => clearTimer, []);
 
   const show = useCallback((next: Logged) => {
-    clearTimer();
     setError(null);
     setLogged(next);
-    timer.current = setTimeout(() => setLogged(null), UNDO_MS);
   }, []);
 
   const undo = useCallback(async () => {
     if (!logged || undoing) return;
-    clearTimer();
     setUndoing(true);
     try {
       await deleteMeal(logged.mealId);
@@ -51,7 +38,6 @@ export function useUndoLog() {
   }, [deleteMeal, logged, undoing]);
 
   const dismiss = useCallback(() => {
-    clearTimer();
     setLogged(null);
     setError(null);
   }, []);
@@ -78,16 +64,18 @@ export function UndoLine({ logged, undoing, error, onUndo }: Props) {
   }
   if (!logged) return null;
   return (
-    <View
-      accessibilityLiveRegion="polite"
-      style={[styles.row, { gap: t.space.xs, paddingVertical: t.space.xs }]}
-    >
+    <View accessibilityLiveRegion="polite" style={[styles.row, { gap: t.space.xs }]}>
       <Text variant="caption" tone="soft" numberOfLines={1} style={styles.shrink}>
         {undoing ? 'taking it back…' : `logged ${logged.name}`}
       </Text>
       {undoing ? null : (
         <>
-          <Text variant="caption" tone="faint">
+          <Text
+            variant="caption"
+            tone="faint"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
             ·
           </Text>
           <LinkLabel label="undo" tone="ink" onPress={onUndo} />
@@ -98,6 +86,6 @@ export function UndoLine({ logged, undoing, error, onUndo }: Props) {
 }
 
 const styles = StyleSheet.create({
-  row: { flexDirection: 'row', alignItems: 'center', minHeight: 44 },
+  row: { flexDirection: 'row', alignItems: 'center' },
   shrink: { flexShrink: 1 },
 });

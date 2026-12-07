@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Pressable, View } from 'react-native';
 import Svg, { Line, Rect } from 'react-native-svg';
 
-import { Text } from '@/components';
+import { HAIRLINE_HEIGHT, Rule, Text } from '@/components';
 import { useTheme } from '@/theme';
 
 import type { DaySummary, WeekSummary } from '../domain/types';
@@ -15,22 +15,21 @@ type Props = {
   onPressDay?: (day: string) => void;
 };
 
-const BAR_RADIUS = 2;
-
 /** First letter of the weekday, lowercase; local noon so DST never shifts it. */
 const dayLetter = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'narrow' }).toLowerCase();
 
 /**
- * Seven marks on paper. A bar says only that the day was written on; it never changes
+ * Seven strokes on paper. A bar says only that the day was written on; it never changes
  * above the target hairline, which is drawn behind the bars. A blank day is just its
- * letter. Today's letter is in ink. Each column opens that day's page.
+ * letter. Today's bar and letter are in ink. Each column opens that day's page.
  */
 export function WeekChart({ days, target, today, onPressDay }: Props) {
   const t = useTheme();
   const [width, setWidth] = useState(0);
   const height = t.space.xxl * 2 + t.space.md;
-  const barW = t.space.lg;
+  const barW = t.size.chartBar;
+  const radius = t.radius.sm;
   const col = width > 0 ? width / days.length : 0;
   const peak = Math.max(target, ...days.map((d) => d.kcal)) * 1.08 || 1;
   const yOf = (kcal: number) => height - (kcal / peak) * height;
@@ -54,7 +53,7 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
             ) : null}
             {days.map((d, i) => {
               if (d.meal_count === 0) return null;
-              const h = Math.max(BAR_RADIUS, height - yOf(d.kcal));
+              const h = Math.max(barW, height - yOf(d.kcal));
               return (
                 <Rect
                   key={d.day}
@@ -62,8 +61,8 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
                   y={height - h}
                   width={barW}
                   height={h}
-                  rx={BAR_RADIUS}
-                  fill={t.color.chart.barLogged}
+                  rx={radius}
+                  fill={d.day === today ? t.color.inkSoft : t.color.chart.barLogged}
                 />
               );
             })}
@@ -83,6 +82,7 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
           </View>
         ) : null}
       </View>
+      <Rule />
       <View style={{ flexDirection: 'row' }}>
         {days.map((d) => (
           <Text
@@ -99,7 +99,10 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
   );
 }
 
-/** Three thin segments in the macro hues, with a % under each. The week's only colour. */
+/**
+ * The week's macro split as a 2pt hairline stack in the three hues (the same weight as
+ * the day page's macro row), with one legend line: "protein 23% · carbs 41% · fat 36%".
+ */
 export function MacroSplit({ split }: { split: WeekSummary['split'] }) {
   const t = useTheme();
   const parts = [
@@ -108,40 +111,29 @@ export function MacroSplit({ split }: { split: WeekSummary['split'] }) {
     { key: 'fat', f: split.fat, color: t.color.macro.fat },
   ];
   const empty = parts.every((p) => p.f <= 0);
-  const h = t.space.xs;
   return (
     <View style={{ gap: t.space.sm }}>
       <View
-        style={{
-          flexDirection: 'row',
-          height: h,
-          gap: BAR_RADIUS,
-          borderRadius: BAR_RADIUS,
-          overflow: 'hidden',
-          backgroundColor: empty ? t.color.paperSunken : 'transparent',
-        }}
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{ flexDirection: 'row', height: HAIRLINE_HEIGHT, gap: t.space.xs }}
       >
-        {parts.map((p) =>
-          p.f > 0 ? (
-            <View
-              key={p.key}
-              style={{ flex: p.f, backgroundColor: p.color, borderRadius: BAR_RADIUS }}
-            />
-          ) : null,
+        {empty ? (
+          <View style={{ flex: 1, borderRadius: HAIRLINE_HEIGHT, backgroundColor: t.color.line }} />
+        ) : (
+          parts.map((p) =>
+            p.f > 0 ? (
+              <View
+                key={p.key}
+                style={{ flex: p.f, borderRadius: HAIRLINE_HEIGHT, backgroundColor: p.color }}
+              />
+            ) : null,
+          )
         )}
       </View>
-      <View style={{ flexDirection: 'row', gap: t.space.md }}>
-        {parts.map((p) => (
-          <View key={p.key} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.xs }}>
-            <View
-              style={{ width: h + 2, height: h + 2, borderRadius: h, backgroundColor: p.color }}
-            />
-            <Text variant="label" tone="faint">
-              {p.key} {empty ? '–' : fmtPct(p.f)}
-            </Text>
-          </View>
-        ))}
-      </View>
+      <Text variant="label" tone="soft" numberOfLines={1}>
+        {parts.map((p) => `${p.key} ${empty ? '–' : fmtPct(p.f)}`).join(' · ')}
+      </Text>
     </View>
   );
 }

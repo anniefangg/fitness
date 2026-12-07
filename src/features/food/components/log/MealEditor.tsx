@@ -2,11 +2,11 @@
  * The results page: photo, "eaten at", meal type, the AI's question, the items,
  * quick adds, and one bottom bar. Used to confirm a draft and to edit a saved meal.
  */
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text } from '@/components';
+import { Button, EntryBar, LinkLabel, Text } from '@/components';
 import { deviceTimeZone } from '@/features/food/domain/day';
 import {
   aiItemToDraft,
@@ -19,14 +19,16 @@ import type { AiItem, AnalyzeResponse, DraftItem, MealType } from '@/features/fo
 import { type MealPatch, useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
 
-import { BottomBar } from './BottomBar';
 import { ClarifyingNote } from './ClarifyingNote';
 import { ItemEditor } from './ItemEditor';
 import { ItemRow } from './ItemRow';
-import { MealTypeChips } from './MealTypeChips';
+import { MealTypeLine } from './MealTypeLine';
 import { PhotoStrip } from './PhotoStrip';
 import { QuickAddLine } from './QuickAddLine';
 import { TimeLine } from './TimeLine';
+import { TotalsLine } from './TotalsLine';
+import { useArmed } from './useArmed';
+import { type ScrollNode, useScrollIntoView } from './useScrollIntoView';
 
 export type MealEditorProps = {
   mealId: string;
@@ -42,9 +44,9 @@ export type MealEditorProps = {
   clarifyingQuestion?: string | null;
   mode: 'confirm' | 'edit';
   onSave: (patch: MealPatch) => Promise<void>;
-  /** Confirm mode: the quiet "discard" link. */
+  /** Confirm mode: the quiet "discard" link (two taps: it deletes the only copy of a photo). */
   onDiscard?: () => Promise<void>;
-  /** Edit mode: the quiet "cancel" link. */
+  /** Edit mode: the quiet "cancel" link (two taps once something has changed). */
   onCancel?: () => void;
   /**
    * Camera mode: take another photo. The parent shoots, uploads it as the next index and
@@ -79,10 +81,19 @@ export function MealEditor(props: MealEditorProps) {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const leave = useArmed();
+  const scrollRef = useRef<ScrollNode>(null);
+  const keyboard = useScrollIntoView(scrollRef);
 
   const totals = useMemo(() => sumMacros(items), [items]);
   const anyRough = items.some((i) => i.confidence === 'low');
   const nothingNamed = !items.some((i) => i.name.trim().length > 0);
+  // Every change replaces the state it touches, so identity says whether anything moved.
+  const dirty =
+    items !== props.initialItems ||
+    photos !== props.photos ||
+    mealType !== props.mealType ||
+    eatenAt !== props.eatenAt;
 
   const replaceItem = (localId: string, next: DraftItem) =>
     setItems((list) => list.map((i) => (i.local_id === localId ? next : i)));
@@ -199,14 +210,19 @@ export function MealEditor(props: MealEditorProps) {
     }
   };
 
-  const leave =
-    props.mode === 'confirm'
-      ? props.onDiscard
-        ? { label: 'discard', onPress: () => void discard() }
-        : undefined
-      : props.onCancel
-        ? { label: 'cancel', onPress: props.onCancel }
-        : undefined;
+  const confirm = props.mode === 'confirm';
+  // The bar's quiet link. Discard always arms (the photo goes with the draft); cancel
+  // arms only once something has changed, and is a plain back otherwise.
+  const { onCancel } = props;
+  const leaveLink = confirm
+    ? props.onDiscard
+      ? { label: 'discard', onPress: () => leave.press(() => void discard()) }
+      : null
+    : onCancel
+      ? { label: 'cancel', onPress: dirty ? () => leave.press(onCancel) : onCancel }
+      : null;
+  // "tap again to …" doesn't fit beside the pill at 375pt, so it goes in the bar's line.
+  const armedNote = confirm ? 'tap again to discard' : 'tap again to leave without saving';
 
   return (
     <View style={{ flex: 1, backgroundColor: t.color.paper }}>
@@ -215,7 +231,10 @@ export function MealEditor(props: MealEditorProps) {
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <ScrollView
+          ref={scrollRef}
           keyboardShouldPersistTaps="handled"
+          onScroll={keyboard.onScroll}
+          scrollEventThrottle={32}
           contentContainerStyle={{
             paddingTop: insets.top + t.space.md,
             paddingHorizontal: t.space.lg,
@@ -233,9 +252,10 @@ export function MealEditor(props: MealEditorProps) {
             <TimeLine
               eatenAt={eatenAt}
               tz={tz}
+              defaultOpen={!confirm}
               onShift={(m) => setEatenAt((v) => shiftTime(v, m))}
             />
-            <MealTypeChips value={mealType} onChange={setMealType} />
+            <MealTypeLine value={mealType} onChange={setMealType} />
           </View>
 
           <ClarifyingNote question={question} busy={busyId === 'question'} onAnswer={answer} />
@@ -256,6 +276,7 @@ export function MealEditor(props: MealEditorProps) {
                   busy={busyId === item.local_id}
                   onChange={(next) => replaceItem(item.local_id, next)}
                   onReestimate={(n) => reestimate(item, n)}
+                  onFieldFocus={keyboard.onFocus}
                   onDelete={() => {
                     setItems((list) => list.filter((i) => i.local_id !== item.local_id));
                     setExpanded(null);
@@ -278,22 +299,46 @@ export function MealEditor(props: MealEditorProps) {
           {props.footer}
         </ScrollView>
 
-        <BottomBar
-          totals={totals}
-          rough={anyRough}
-          leave={leave}
-          primary={{
-            label: props.mode === 'confirm' ? 'log it' : 'save',
-            busy: saving,
-            disabled: nothingNamed,
-            onPress: () => void save(),
-          }}
-          above={
-            error ? (
-              <Text variant="note" tone="soft">
-                {error}
-              </Text>
-            ) : null
+        <EntryBar
+          line={
+            <View style={{ gap: t.space.xs / 2 }}>
+              {error ? (
+                <Text variant="note" tone="soft">
+                  {error}
+                </Text>
+              ) : null}
+              <TotalsLine totals={totals} />
+              {leave.armed ? (
+                <Text variant="caption" tone="soft">
+                  {armedNote}
+                </Text>
+              ) : anyRough ? (
+                <Text variant="caption" tone="soft">
+                  some of this is a guess
+                </Text>
+              ) : null}
+            </View>
+          }
+          links={
+            leaveLink ? (
+              <LinkLabel
+                label={leaveLink.label}
+                tone={leave.armed ? 'ink' : 'soft'}
+                disabled={saving}
+                onPress={leaveLink.onPress}
+              />
+            ) : undefined
+          }
+          primary={
+            <Button
+              size="pill"
+              label={confirm ? 'log it' : 'save'}
+              // A disabled primary is an outlined pill with faint text, never a pale slab.
+              kind={nothingNamed ? 'quiet' : 'primary'}
+              busy={saving}
+              disabled={nothingNamed}
+              onPress={() => void save()}
+            />
           }
         />
       </KeyboardAvoidingView>

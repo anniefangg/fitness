@@ -48,8 +48,8 @@ export function PhotoStrip({ uris, onAddPhoto, busy }: Props) {
           source={{ uri }}
           accessibilityIgnoresInvertColors
           style={{
-            width: 160,
-            height: 120,
+            width: t.size.photoStripW,
+            height: t.size.photoStripH,
             borderRadius: t.radius.photo,
             backgroundColor: t.color.paperSunken,
           }}

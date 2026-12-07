@@ -1,10 +1,10 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Breathing, LinkLabel, Rule, Text } from '@/components';
-import { deviceTimeZone, formatDayLabel, formatTime } from '@/features/food/domain/day';
+import { Breathing, LinkLabel, LinkRow, Rule, Text } from '@/components';
+import { deviceTimeZone, formatTime } from '@/features/food/domain/day';
 import { daySummary, mealDay } from '@/features/food/domain/summary';
 import type { Meal } from '@/features/food/domain/types';
 import { useFood } from '@/features/food/store';
@@ -12,13 +12,16 @@ import { useTheme } from '@/theme';
 
 import { fmtKcal, fmtLongDate } from '../format';
 import { EmptyDay } from './EmptyDay';
-import { LOG_BUTTON_HEIGHT, LOG_BUTTON_LIFT, LogButton } from './LogButton';
+import { Dock, DOCK_HEIGHT, LogButton } from './LogButton';
 import { MacroRow } from './MacroRow';
-import { MealCard, THUMB, Thumb, TIME_COLUMN } from './MealCard';
+import { MealCard, Thumb } from './MealCard';
 import { TodayHeader } from './TodayHeader';
 
 /** The device zone, read once outside render. */
 const TZ = deviceTimeZone();
+
+/** How long "let it go" stays armed before it relaxes. */
+const ARM_MS = 4000;
 
 type Props = {
   /** YYYY-MM-DD, the page's day. */
@@ -33,7 +36,7 @@ const goToday = () => {
 
 /**
  * One day of the journal. Today carries the log pill and any still-open drafts; a past
- * day is the same page with its date as the title and a quiet "today" link back.
+ * day is the same page titled by its full date, with "today · week" in the dock.
  */
 export function DayPage({ day, today }: Props) {
   const t = useTheme();
@@ -66,22 +69,18 @@ export function DayPage({ day, today }: Props) {
         contentContainerStyle={{
           padding: t.space.lg,
           gap: t.space.xl,
-          paddingBottom: isToday ? LOG_BUTTON_HEIGHT + LOG_BUTTON_LIFT + t.space.lg : t.space.xl,
+          paddingBottom: DOCK_HEIGHT + t.space.lg,
         }}
       >
-        <TodayHeader
-          eyebrow={fmtLongDate(day)}
-          title={isToday ? 'today' : formatDayLabel(day, today)}
-          onLongPressTitle={isToday ? () => router.push('/food/debug') : undefined}
-          links={
-            isToday
-              ? [
-                  { label: 'week', onPress: () => router.push('/food/week') },
-                  { label: 'goals', onPress: () => router.push('/food/goals') },
-                ]
-              : [{ label: 'today', onPress: goToday }]
-          }
-        />
+        {isToday ? (
+          <TodayHeader
+            eyebrow={fmtLongDate(day)}
+            title="today"
+            onLongPressTitle={() => router.push('/food/debug')}
+          />
+        ) : (
+          <TodayHeader title={fmtLongDate(day)} />
+        )}
 
         <View style={{ gap: t.space.lg }}>
           <View style={{ gap: t.space.xs }}>
@@ -135,27 +134,75 @@ export function DayPage({ day, today }: Props) {
           </View>
         ) : null}
       </ScrollView>
-      {isToday ? <LogButton /> : null}
+
+      <Dock
+        links={
+          isToday ? (
+            <LinkRow>
+              <LinkLabel label="week" onPress={() => router.push('/food/week')} />
+              <LinkLabel label="targets" onPress={() => router.push('/food/goals')} />
+            </LinkRow>
+          ) : (
+            <LinkRow>
+              <LinkLabel label="today" onPress={goToday} />
+              <LinkLabel label="week" onPress={() => router.push('/food/week')} />
+            </LinkRow>
+          )
+        }
+        primary={isToday ? <LogButton /> : undefined}
+      />
     </SafeAreaView>
   );
 }
 
-/** A draft that was started and not written up: what it is, when, and two quiet links. */
+/**
+ * A draft that was started and not written up: the photo if there is one, a one-line
+ * caption ("photo · 4:42 pm") and two quiet links beneath it. "let it go" is two taps:
+ * the first arms it for four seconds, the second discards.
+ */
 function DraftRow({ draft }: { draft: Meal }) {
   const t = useTheme();
   const discardDraft = useFood((s) => s.discardDraft);
+  const [armed, setArmed] = useState(false);
   const photo = draft.photo_paths[0];
   const kind = photo ? 'photo' : draft.source === 'barcode' ? 'barcode' : 'note';
   const when = formatTime(draft.eaten_at, TZ);
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), ARM_MS);
+    return () => clearTimeout(timer);
+  }, [armed]);
+
+  const letGo = () => {
+    if (!armed) {
+      setArmed(true);
+      return;
+    }
+    setArmed(false);
+    discardDraft(draft.id).catch(() => {});
+  };
+
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md, minHeight: THUMB }}>
+    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.md }}>
       {photo ? <Thumb path={photo} /> : null}
-      <Text variant="note" tone="soft" numberOfLines={2} style={{ flex: 1 }}>
-        {kind} from {when}
-      </Text>
-      <View style={{ flexDirection: 'row', gap: t.space.xs }}>
-        <LinkLabel label="finish" tone="ink" onPress={() => router.push(`/food/log/${draft.id}`)} />
-        <LinkLabel label="let it go" onPress={() => discardDraft(draft.id).catch(() => {})} />
+      <View style={{ flex: 1, marginLeft: -t.space.xs }}>
+        <Text
+          variant="note"
+          tone="soft"
+          numberOfLines={1}
+          style={{ marginLeft: t.space.xs, minHeight: t.size.thumb / 2 }}
+        >
+          {kind} · {when}
+        </Text>
+        <LinkRow>
+          <LinkLabel
+            label="finish"
+            tone="ink"
+            onPress={() => router.push(`/food/log/${draft.id}`)}
+          />
+          <LinkLabel label={armed ? 'tap again to let it go' : 'let it go'} onPress={letGo} />
+        </LinkRow>
       </View>
     </View>
   );
@@ -175,11 +222,12 @@ function LoadingRows() {
       <View accessibilityLabel="fetching the page" style={{ gap: t.space.lg }}>
         {[0, 1].map((i) => (
           <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-            <View style={block(TIME_COLUMN - t.space.md)} />
+            <View style={block(t.size.timeColumn - t.space.md)} />
             <View style={{ flex: 1 }}>
               <View style={block(i === 0 ? '70%' : '55%')} />
             </View>
             <View style={block(t.space.xl)} />
+            <View style={{ width: t.size.thumb }} />
           </View>
         ))}
       </View>

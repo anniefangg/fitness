@@ -1,16 +1,18 @@
 /**
- * /food/log?mode=camera|library&hint=label. Opens the picker on mount, uploads, analyses,
- * then hands off to /food/log/[mealId]. The screen itself is just the photo, breathing.
+ * /food/log?mode=camera|library&hint=label&barcode=…. Opens the picker on mount, uploads,
+ * analyses, then hands off to /food/log/[mealId]. The screen itself is just the photo, breathing.
  */
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Linking, StyleSheet, View } from 'react-native';
 
-import { Button, LinkLabel, Screen, Text } from '@/components';
+import { Button, EntryBar, LinkLabel, Screen, Text } from '@/components';
+import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { AnalyzingState } from '@/features/food/components/log/AnalyzingState';
 import { putAnalysis } from '@/features/food/components/log/analysisCache';
 import { LABEL_HINT, takePhoto } from '@/features/food/components/log/camera';
+import { useArmed } from '@/features/food/components/log/useArmed';
 import { aiItemToDraft } from '@/features/food/domain/nutrition';
 import { prepareForUpload } from '@/features/food/photo';
 import { useFood } from '@/features/food/store';
@@ -33,14 +35,17 @@ const earliest = (photos: Prepared[]) =>
 
 export default function LogPhoto() {
   const t = useTheme();
-  const params = useLocalSearchParams<{ mode?: string; hint?: string }>();
+  const params = useLocalSearchParams<{ mode?: string; hint?: string; barcode?: string }>();
   const mode: Mode = params.mode === 'library' ? 'library' : 'camera';
   const hint = params.hint === 'label' ? LABEL_HINT : undefined;
+  // A scanned code that wasn't in the database rides along, so the item keeps it.
+  const barcode = params.barcode || null;
   const { createDraft, uploadPhoto, analyze, discardDraft } = useFood();
   const [step, setStep] = useState<Step>({ kind: 'picking' });
   const started = useRef(false);
   const prepared = useRef<Prepared[]>([]);
   const draftId = useRef<string | null>(null);
+  const discardLink = useArmed();
 
   const pick = async (which: Mode): Promise<ImagePicker.ImagePickerAsset[] | 'denied' | null> => {
     if (which === 'camera') {
@@ -73,7 +78,10 @@ export default function LogPhoto() {
       setStep({ kind: 'working', phase: 'writing', uri: first });
       const res = await analyze({ meal_id: mealId, photo_paths: paths, hint });
       putAnalysis(mealId, {
-        items: res.items.map((ai, i) => aiItemToDraft(ai, i)),
+        items: res.items.map((ai, i) => ({
+          ...aiItemToDraft(ai, i),
+          barcode: barcode && i === 0 ? barcode : null,
+        })),
         meal_type_guess: res.meal_type_guess,
         clarifying_question: res.clarifying_question,
         photo_uris: photos.map((p) => p.uri),
@@ -141,33 +149,62 @@ export default function LogPhoto() {
 
   if (step.kind === 'denied') {
     return (
-      <Screen>
-        <View style={styles.fill} />
-        <Text variant="body">camera’s off for this app. you can turn it on in Settings.</Text>
-        <View style={[styles.actions, { gap: t.space.md }]}>
-          <LinkLabel label="not now" tone="faint" onPress={() => router.back()} />
-          <Button label="choose from library" onPress={() => start('library')} />
-        </View>
-      </Screen>
+      <EntryPage
+        title="the camera is off"
+        bar={
+          <EntryBar
+            line={
+              <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
+                <LinkLabel label="open settings" onPress={() => void Linking.openSettings()} />
+              </View>
+            }
+            links={<LinkLabel label="not now" onPress={() => router.back()} />}
+            primary={
+              <Button size="pill" label="choose from library" onPress={() => start('library')} />
+            }
+          />
+        }
+      >
+        <Text variant="body" tone="soft">
+          taking a photo needs the camera. you can turn it on in settings, or pick a photo you
+          already have.
+        </Text>
+      </EntryPage>
     );
   }
 
   if (step.kind === 'failed') {
     return (
-      <Screen>
-        <View style={styles.fill} />
-        <Text variant="body">couldn’t read that one. try again, or describe it?</Text>
-        <View style={[styles.actions, { gap: t.space.md }]}>
-          <LinkLabel label="discard" tone="faint" onPress={() => void discard()} />
-          <LinkLabel
-            label="describe it"
-            onPress={() =>
-              router.replace(step.mealId ? `/food/text?mealId=${step.mealId}` : '/food/text')
+      <EntryPage
+        title="couldn’t read that one"
+        bar={
+          <EntryBar
+            // "discard · describe it" beside the pill overruns 375pt: "describe it" takes the line.
+            line={
+              <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
+                <LinkLabel
+                  label="describe it"
+                  onPress={() =>
+                    router.replace(step.mealId ? `/food/text?mealId=${step.mealId}` : '/food/text')
+                  }
+                />
+              </View>
             }
+            links={
+              <LinkLabel
+                label={discardLink.armed ? 'tap again to discard' : 'discard'}
+                tone={discardLink.armed ? 'ink' : 'soft'}
+                onPress={() => discardLink.press(() => void discard())}
+              />
+            }
+            primary={<Button size="pill" label="try again" onPress={() => void run()} />}
           />
-          <Button label="try again" onPress={() => void run()} />
-        </View>
-      </Screen>
+        }
+      >
+        <Text variant="body" tone="soft">
+          try again, or describe it in words? the photo stays until you decide.
+        </Text>
+      </EntryPage>
     );
   }
 
@@ -176,6 +213,5 @@ export default function LogPhoto() {
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+  lineLink: { alignSelf: 'flex-start' },
 });

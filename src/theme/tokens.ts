@@ -12,7 +12,8 @@ export const palettes = {
     inkSoft: '#6B645A',
     inkFaint: '#A39B8E',
     line: '#D9D0C1',
-    accent: '#6F8F5B',
+    /** Olive, darkened until its label passes 4.5:1 (#5F7A4E on #FBF8F2 = 4.52). */
+    accent: '#5F7A4E',
     accentInk: '#FBF8F2',
     soil: '#8A6E55',
     danger: '#A5523F',
@@ -21,7 +22,7 @@ export const palettes = {
     /** Chart ink for the target line and bars on paper. */
     chart: { bar: '#D9D0C1', barLogged: '#B5A98F', target: '#2B2823' },
     area: {
-      body: '#6F8F5B',
+      body: '#5F7A4E',
       money: '#B8873A',
       people: '#C0697A',
       travel: '#5E8C93',
@@ -62,6 +63,34 @@ export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
 
 export const radius = { sm: 6, md: 12, lg: 20, photo: 14, pill: 999 } as const;
 
+/**
+ * Control and tile sizes, defined once. `thumb` is the diary thumbnail and the
+ * reserved slot beside every meal row; `pill` is the one primary in a bottom bar;
+ * `compactPill` is the day page's "+ log a meal"; `fieldMinH` the describe-it field.
+ */
+export const size = {
+  thumb: 44,
+  photoStripW: 160,
+  photoStripH: 120,
+  pillH: 52,
+  pillMinW: 160,
+  compactPillH: 48,
+  fieldMinH: 200,
+  /** The smallest tappable row (links, list rows); sheet rows are a little taller. */
+  row: 44,
+  sheetRow: 52,
+  tabBar: 56,
+  /**
+   * Diary columns: the time ("10:30 am" is eight mono-14 glyphs at 8.4pt, so 68, not 64),
+   * a right-aligned kcal, and the targets' label column.
+   */
+  timeColumn: 68,
+  kcalColumn: 48,
+  labelColumn: 88,
+  /** Week chart bar width: a stroke, not a slab. */
+  chartBar: 12,
+} as const;
+
 export const fonts = {
   mono: 'IBMPlexMono_400Regular',
   monoMedium: 'IBMPlexMono_500Medium',
@@ -77,8 +106,8 @@ export const type = {
   note: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 22 },
   label: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 },
   mono: { fontFamily: fonts.mono, fontSize: 14, lineHeight: 20 },
-  /** Big quiet numbers (today's kcal, weekly average). Serif, not mono, so it reads as prose. */
-  figure: { fontFamily: fonts.serif, fontSize: 44, lineHeight: 48 },
+  /** Big quiet numbers (today's kcal, weekly average). Serif, not mono, so it reads as prose; the same weight as `display` so the number never looks lighter than its title. */
+  figure: { fontFamily: fonts.serifMedium, fontSize: 44, lineHeight: 48 },
   /** Small serif caption under a figure. */
   caption: { fontFamily: fonts.serifItalic, fontSize: 13, lineHeight: 18 },
 } as const;
@@ -90,6 +119,7 @@ export const theme = (scheme: ColorScheme) => ({
   color: palettes[scheme],
   space,
   radius,
+  size,
   type,
 });
 

@@ -13,11 +13,6 @@ import { fmtKcal } from '../format';
 /** @deprecated use `fmtKcal` from features/food/format. Kept so older call sites compile. */
 export const formatKcal = fmtKcal;
 
-/** The thumbnail is the touch size: 44pt square, the smallest thing a thumb can hit. */
-export const THUMB = 44;
-/** The leading time column: wide enough for "10:30 am" in mono on one line. */
-export const TIME_COLUMN = 72;
-
 /** Resolve a private photo path to a signed URL; null while loading or if it fails. */
 export function usePhotoUrl(path: string | undefined) {
   const photoUrl = useFood((s) => s.photoUrl);
@@ -39,17 +34,16 @@ export function usePhotoUrl(path: string | undefined) {
   return path ? url : null;
 }
 
-/** A 44pt photo thumbnail. Nothing is drawn for meals without a photo: no tile, no letter. */
+/**
+ * A 44pt photo thumbnail. Without a photo the slot stays, empty and invisible (no tile,
+ * no letter), so the kcal column lines up on every row.
+ */
 export function Thumb({ path }: { path: string | undefined }) {
   const t = useTheme();
   const url = usePhotoUrl(path);
-  if (!path) return null;
-  const box = {
-    width: THUMB,
-    height: THUMB,
-    borderRadius: t.radius.sm,
-    backgroundColor: t.color.paperSunken,
-  };
+  const slot = { width: t.size.thumb, height: t.size.thumb };
+  if (!path) return <View style={slot} />;
+  const box = { ...slot, borderRadius: t.radius.sm, backgroundColor: t.color.paperSunken };
   if (!url) return <View style={box} />;
   return <Image source={{ uri: url }} style={box} accessibilityIgnoresInvertColors />;
 }
@@ -57,8 +51,8 @@ export function Thumb({ path }: { path: string | undefined }) {
 type Props = { meal: Meal; tz: string; onPress: () => void };
 
 /**
- * One meal as a diary line: the time in the margin, the serif title, the kcal in mono,
- * and the photo at the far right if there was one.
+ * One meal as a diary line in four fixed columns: time (64) · title (flex, up to three
+ * lines) · kcal (48, right-aligned) · the thumb slot (44, always reserved).
  */
 export function MealCard({ meal, tz, onPress }: Props) {
   const t = useTheme();
@@ -74,21 +68,25 @@ export function MealCard({ meal, tz, onPress }: Props) {
         flexDirection: 'row',
         alignItems: 'center',
         gap: t.space.md,
-        minHeight: THUMB,
+        minHeight: t.size.thumb,
         paddingVertical: t.space.sm,
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Text variant="mono" tone="faint" style={{ width: TIME_COLUMN, flexShrink: 0 }}>
+      <Text variant="mono" tone="faint" style={{ width: t.size.timeColumn, flexShrink: 0 }}>
         {time}
       </Text>
-      <Text variant="body" numberOfLines={2} style={{ flex: 1 }}>
+      <Text variant="body" numberOfLines={3} style={{ flex: 1 }}>
         {title}
       </Text>
-      <Text variant="mono" tone="soft" style={{ textAlign: 'right' }}>
+      <Text
+        variant="mono"
+        tone="soft"
+        style={{ width: t.size.kcalColumn, flexShrink: 0, textAlign: 'right' }}
+      >
         {fmtKcal(mealKcal(meal))}
       </Text>
-      {photo ? <Thumb path={photo} /> : null}
+      <Thumb path={photo} />
     </Pressable>
   );
 }

@@ -49,7 +49,11 @@ export function Button({
       disabled={off || busy}
       style={(state) => [
         styles.base,
-        size === 'block' ? styles.block : size === 'pill' ? styles.pill : styles.compact,
+        size === 'block'
+          ? styles.block
+          : size === 'pill'
+            ? { height: t.size.pillH, minWidth: t.size.pillMinW, alignSelf: 'flex-start' }
+            : { height: t.size.compactPillH, minWidth: t.size.pillMinW, alignSelf: 'flex-start' },
         {
           borderRadius: t.radius.pill,
           paddingHorizontal: size === 'block' ? t.space.lg : t.space.xl,
@@ -77,6 +81,4 @@ const styles = StyleSheet.create({
     borderWidth: STROKE,
   },
   block: { minHeight: 44 },
-  pill: { height: 52, minWidth: 160, alignSelf: 'flex-start' },
-  compact: { height: 48, minWidth: 160, alignSelf: 'flex-start' },
 });

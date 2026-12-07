@@ -78,12 +78,12 @@ describe('mealKcal and mealTitle', () => {
   });
 
   it('names the first two items and counts the rest', () => {
-    expect(mealTitle(meals[0])).toBe('Eggs, sourdough + 1 more');
-    expect(mealTitle(meals[1])).toBe('Crisps');
+    expect(mealTitle(meals[0])).toBe('eggs, sourdough + 1 more');
+    expect(mealTitle(meals[1])).toBe('crisps');
     expect(
       mealTitle(meal('x', '2026-12-01T08:00:00Z', [item('x', 'Eggs', 1), item('x', 'Toast', 1)])),
-    ).toBe('Eggs, toast');
-    expect(mealTitle(meal('y', '2026-12-01T08:00:00Z', []))).toBe('Meal');
+    ).toBe('eggs, toast');
+    expect(mealTitle(meal('y', '2026-12-01T08:00:00Z', []))).toBe('meal');
     expect(mealTitle({ ...meal('z', '2026-12-01T08:00:00Z', []), note: 'leftovers' })).toBe(
       'leftovers',
     );
@@ -94,7 +94,19 @@ describe('mealKcal and mealTitle', () => {
       item('p', 'Second', 1, { position: 2 }),
       item('p', 'First', 1, { position: 1 }),
     ]);
-    expect(mealTitle(m)).toBe('First, second');
+    expect(mealTitle(m)).toBe('first, second');
+  });
+
+  it('lowercases the first letter but keeps brand names as typed', () => {
+    const m = meal('b', '2026-12-01T08:00:00Z', [
+      item('b', 'Pret Chicken & Avocado Sandwich', 1),
+      item('b', "McVitie's digestive", 1),
+      item('b', 'Flat white', 1),
+    ]);
+    expect(mealTitle(m)).toBe("Pret Chicken & Avocado Sandwich, McVitie's digestive + 1 more");
+    expect(mealTitle(meal('c', '2026-12-01T08:00:00Z', [item('c', 'Flat white', 1)]))).toBe(
+      'flat white',
+    );
   });
 });
 
@@ -134,13 +146,25 @@ describe('daySummary', () => {
     expect(daySummary([late, afterMidnight], '2026-12-01', TORONTO).meal_count).toBe(1);
     expect(daySummary([late, afterMidnight], '2026-12-02', TORONTO).meal_count).toBe(1);
     // A meal actually eaten in Toronto at 23:30 stays on the Toronto day in London.
-    const toronto = meal('t', '2026-12-03T23:30:00-05:00', [item('t', 'x', 1)], 'confirmed', TORONTO);
+    const toronto = meal(
+      't',
+      '2026-12-03T23:30:00-05:00',
+      [item('t', 'x', 1)],
+      'confirmed',
+      TORONTO,
+    );
     expect(mealDay(toronto, LONDON)).toBe('2026-12-03');
     expect(daySummary([toronto], '2026-12-03', LONDON).meal_count).toBe(1);
   });
 
-  it('weekSummary groups by each meal\'s own zone', () => {
-    const toronto = meal('t', '2026-12-03T23:30:00-05:00', [item('t', 'x', 100)], 'confirmed', 'America/Toronto');
+  it("weekSummary groups by each meal's own zone", () => {
+    const toronto = meal(
+      't',
+      '2026-12-03T23:30:00-05:00',
+      [item('t', 'x', 100)],
+      'confirmed',
+      'America/Toronto',
+    );
     const w = weekSummary([toronto], '2026-12-04', LONDON);
     expect(w.days.map((d) => d.kcal)).toEqual([0, 0, 0, 0, 0, 100, 0]);
   });

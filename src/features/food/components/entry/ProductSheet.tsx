@@ -2,13 +2,12 @@ import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Chip, ChipRow, LinkLabel, Text, TextField } from '@/components';
+import { Button, Chip, ChipRow, EntryBar, LinkLabel, Text, TextField } from '@/components';
 import { fromPer100g } from '@/features/food/domain/nutrition';
 import type { BarcodeProduct, Macros } from '@/features/food/domain/types';
 import { fmtKcal } from '@/features/food/format';
 import { useTheme } from '@/theme';
 
-import { EntryBar } from './EntryBar';
 import { type Logged, UndoLine } from './UndoLine';
 
 const PORTIONS = ['50', '100', '150', '200'] as const;
@@ -17,7 +16,7 @@ type Props = {
   product: BarcodeProduct;
   busy?: boolean;
   error?: string | null;
-  /** The product was just logged; the sheet shows "logged · undo" and a done pill. */
+  /** The product was just logged; the bar shows "logged · undo" and a done pill. */
   logged?: Logged | null;
   undoing?: boolean;
   /** Log it straight to today. */
@@ -37,7 +36,7 @@ const parseGrams = (text: string): number | null => {
 /**
  * Bottom sheet for a scanned product: name, grams, live figures, and one bar:
  * "edit first" on the left, "add to today" on the right. Adding logs it at
- * once; the sheet then reads "logged · undo" with a done pill.
+ * once; the bar's line then reads "logged · undo" over a done pill.
  */
 export function ProductSheet({
   product,
@@ -85,12 +84,10 @@ export function ProductSheet({
           <LinkLabel label="scan again" onPress={onScanAgain} disabled={busy} />
         </View>
 
-        {logged ? (
-          <UndoLine logged={logged} undoing={undoing} onUndo={onUndo} />
-        ) : (
+        {logged ? null : (
           <>
             <View style={{ gap: t.space.sm }}>
-              <Text variant="label" tone="soft" style={styles.lower}>
+              <Text variant="label" tone="soft">
                 how much
               </Text>
               <View style={[styles.rowCenter, { gap: t.space.sm }]}>
@@ -101,7 +98,11 @@ export function ProductSheet({
                   selectTextOnFocus
                   editable={!busy}
                   accessibilityLabel="grams"
-                  style={{ width: 96, fontFamily: t.type.mono.fontFamily, textAlign: 'center' }}
+                  style={{
+                    width: t.space.xxl * 2,
+                    fontFamily: t.type.mono.fontFamily,
+                    textAlign: 'center',
+                  }}
                 />
                 <Text variant="mono" tone="soft">
                   g
@@ -133,8 +134,16 @@ export function ProductSheet({
         <EntryBar
           edge={false}
           safe={false}
-          cancel={{ label: 'scan another', onPress: onScanAgain, disabled: undoing }}
-          primary={{ label: 'done', onPress: onDone, disabled: undoing }}
+          line={<UndoLine logged={logged} undoing={undoing} onUndo={onUndo} />}
+          links={
+            <LinkLabel
+              label="scan another"
+              onPress={onScanAgain}
+              disabled={undoing}
+              style={undoing ? styles.off : undefined}
+            />
+          }
+          primary={<Button size="pill" label="done" onPress={onDone} disabled={undoing} />}
         />
       ) : (
         <EntryBar
@@ -149,20 +158,27 @@ export function ProductSheet({
               'writing it down…'
             ) : undefined
           }
-          cancel={{
-            label: 'edit first',
-            disabled: !ready,
-            onPress: () => {
-              if (grams !== null && macros) onEditFirst(grams, macros);
-            },
-          }}
-          primary={{
-            label: error ? 'try again' : 'add to today',
-            disabled: !ready,
-            onPress: () => {
-              if (grams !== null && macros) onAdd(grams, macros);
-            },
-          }}
+          links={
+            <LinkLabel
+              label="edit first"
+              disabled={!ready}
+              style={ready ? undefined : styles.off}
+              onPress={() => {
+                if (grams !== null && macros) onEditFirst(grams, macros);
+              }}
+            />
+          }
+          primary={
+            <Button
+              size="pill"
+              label={error ? 'try again' : 'add to today'}
+              kind={ready ? 'primary' : 'quiet'}
+              disabled={!ready}
+              onPress={() => {
+                if (grams !== null && macros) onAdd(grams, macros);
+              }}
+            />
+          }
         />
       )}
     </View>
@@ -186,7 +202,7 @@ function Figure({
   return (
     <View style={{ flex: 1, gap: t.space.xs / 2 }}>
       <Text variant="mono">{text}</Text>
-      <Text variant="label" tone="faint" style={styles.lower}>
+      <Text variant="label" tone="soft">
         {label}
       </Text>
     </View>
@@ -198,5 +214,5 @@ const styles = StyleSheet.create({
   rowTop: { flexDirection: 'row', alignItems: 'flex-start' },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },
   fill: { flex: 1 },
-  lower: { textTransform: 'lowercase' },
+  off: { opacity: 0.4 },
 });

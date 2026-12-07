@@ -4,10 +4,12 @@ import { Image, View } from 'react-native';
 import { Breathing, LinkLabel, Text } from '@/components';
 import { useTheme } from '@/theme';
 
+import { useArmed } from './useArmed';
+
 type Props = {
   uri: string | null;
   phase: 'looking' | 'writing';
-  /** Lets the plate go: discard the draft and leave. */
+  /** Lets the plate go: discard the draft and leave. Two taps, since the photo goes with it. */
   onCancel?: () => void;
 };
 
@@ -19,6 +21,7 @@ export const SLOW_AFTER_MS = 8000;
 export function AnalyzingState({ uri, phase, onCancel }: Props) {
   const t = useTheme();
   const [slow, setSlow] = useState(false);
+  const cancel = useArmed();
 
   useEffect(() => {
     const timer = setTimeout(() => setSlow(true), SLOW_AFTER_MS);
@@ -50,7 +53,13 @@ export function AnalyzingState({ uri, phase, onCancel }: Props) {
             taking a while…
           </Text>
         ) : null}
-        {onCancel ? <LinkLabel label="cancel" tone="faint" onPress={onCancel} /> : null}
+        {onCancel ? (
+          <LinkLabel
+            label={cancel.armed ? 'tap again to let it go' : 'cancel'}
+            tone={cancel.armed ? 'ink' : 'soft'}
+            onPress={() => cancel.press(onCancel)}
+          />
+        ) : null}
       </View>
     </View>
   );
