@@ -1,9 +1,24 @@
 import { assert, assertEquals } from '@std/assert';
 
+import badConfidence from './fixtures/bad_confidence.json' with { type: 'json' };
+import badMissingField from './fixtures/bad_missing_field.json' with { type: 'json' };
+import badNegativeGrams from './fixtures/bad_negative_grams.json' with { type: 'json' };
+import photoCurry from './fixtures/photo_curry.json' with { type: 'json' };
+import photoLatteQuestion from './fixtures/photo_latte_question.json' with { type: 'json' };
+import textPorridge from './fixtures/text_porridge.json' with { type: 'json' };
 import { analyzeResponseSchema } from './schema.ts';
 
-const fixture = (name: string) =>
-  JSON.parse(Deno.readTextFileSync(new URL(`./fixtures/${name}.json`, import.meta.url)));
+// Recorded model answers, parsed as untyped JSON the way the function receives them.
+const fixtures: Record<string, unknown> = {
+  photo_curry: photoCurry,
+  text_porridge: textPorridge,
+  photo_latte_question: photoLatteQuestion,
+  bad_missing_field: badMissingField,
+  bad_confidence: badConfidence,
+  bad_negative_grams: badNegativeGrams,
+};
+// deno-lint-ignore no-explicit-any
+const fixture = (name: string): any => fixtures[name];
 
 Deno.test('parses a photo meal with four items including hidden oil', () => {
   const out = analyzeResponseSchema.parse(fixture('photo_curry'));

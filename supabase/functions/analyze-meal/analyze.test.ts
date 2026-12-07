@@ -1,10 +1,10 @@
 import { assert, assertEquals } from '@std/assert';
 
+import textPorridge from './fixtures/text_porridge.json' with { type: 'json' };
 import { analyzeMeal, buildUserContent, type AnalyzeInput } from './analyze.ts';
+import { analyzeResponseSchema } from './schema.ts';
 
-const good = JSON.parse(
-  Deno.readTextFileSync(new URL('./fixtures/text_porridge.json', import.meta.url)),
-);
+const good = analyzeResponseSchema.parse(textPorridge);
 
 // deno-lint-ignore no-explicit-any
 function fakeClient(responses: Record<string, unknown>[], calls: any[] = []) {

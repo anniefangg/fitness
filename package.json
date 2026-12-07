@@ -60,7 +60,7 @@
     "format": "prettier --write .",
     "test": "jest --passWithNoTests",
     "check": "npm run typecheck && npm run lint && npm test && npm run test:functions",
-    "test:functions": "cd supabase/functions/brain-dump && deno test --allow-env && deno check index.ts"
+    "test:functions": "cd supabase/functions/brain-dump && deno test --allow-env && deno check index.ts && cd ../analyze-meal && deno test --allow-env && deno check index.ts"
   },
   "private": true,
   "jest": {
