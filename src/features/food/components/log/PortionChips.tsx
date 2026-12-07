@@ -1,4 +1,3 @@
-import { Fragment } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Chips, Text } from '@/components';
@@ -35,16 +34,19 @@ export function PortionChips({ scale, onChange }: Props) {
   );
 }
 
+/** Vertical slop brings a 24pt glyph box to 44pt tall; 6pt a side keeps neighbours apart. */
+const SLOP = { top: 10, bottom: 10, left: 6, right: 6 } as const;
+
 /**
  * `½ · 1 · 2` as bare mono text links on a collapsed row: the active one in ink, the
- * others soft, a faint dot between. No stroke, no fill. Each glyph sits in a small
- * box whose hitSlop brings the touch area to 44pt square.
+ * others soft, the " · " a faint string at the text's own word spacing (no margins). Each
+ * glyph sits in a 24pt box with hitSlop to 36×44, so the three targets sit side by side
+ * without sharing a pixel.
  */
 export function InlinePortions({ scale, onChange }: Props) {
   const t = useTheme();
   const active = activeOf(scale);
   const box = t.space.lg;
-  const slop = (t.size.row - box) / 2;
   return (
     <View
       accessibilityRole="radiogroup"
@@ -55,23 +57,22 @@ export function InlinePortions({ scale, onChange }: Props) {
       {INLINE_PORTIONS.map((p, i) => {
         const chosen = p === active;
         return (
-          <Fragment key={p}>
+          <View key={p} style={styles.row}>
             {i > 0 ? (
               <Text
                 variant="mono"
                 tone="faint"
                 accessibilityElementsHidden
                 importantForAccessibility="no-hide-descendants"
-                style={{ marginHorizontal: t.space.xs / 2 }}
               >
-                ·
+                {' · '}
               </Text>
             ) : null}
             <Pressable
               accessibilityRole="radio"
               accessibilityLabel={`portion ${LABELS[p]}`}
               accessibilityState={{ checked: chosen }}
-              hitSlop={slop}
+              hitSlop={SLOP}
               onPress={() => onChange(Number(p))}
               style={({ pressed }) => [
                 styles.link,
@@ -82,7 +83,7 @@ export function InlinePortions({ scale, onChange }: Props) {
                 {LABELS[p]}
               </Text>
             </Pressable>
-          </Fragment>
+          </View>
         );
       })}
     </View>

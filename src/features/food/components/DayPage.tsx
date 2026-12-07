@@ -59,6 +59,8 @@ export function DayPage({ day, today }: Props) {
     () => (isToday ? meals.filter((m) => m.status === 'draft') : []),
     [meals, isToday],
   );
+  /** The thumb slot is reserved per list: only when some meal on this day has a photo. */
+  const hasPhotos = daysMeals.some((m) => m.photo_paths.length > 0);
 
   return (
     <SafeAreaView
@@ -115,6 +117,7 @@ export function DayPage({ day, today }: Props) {
                 <MealCard
                   meal={meal}
                   tz={TZ}
+                  hasPhotos={hasPhotos}
                   onPress={() => router.push(`/food/meal/${meal.id}`)}
                 />
               </View>
@@ -125,7 +128,7 @@ export function DayPage({ day, today }: Props) {
         {drafts.length > 0 ? (
           <View style={{ gap: t.space.sm }}>
             <Rule />
-            <Text variant="label" tone="faint" style={{ paddingTop: t.space.sm }}>
+            <Text variant="label" tone="soft" style={{ paddingTop: t.space.sm }}>
               still open
             </Text>
             {drafts.map((d) => (
@@ -156,14 +159,16 @@ export function DayPage({ day, today }: Props) {
 }
 
 /**
- * A draft that was started and not written up: the photo if there is one, a one-line
- * caption ("photo · 4:42 pm") and two quiet links beneath it. "let it go" is two taps:
- * the first arms it for four seconds, the second discards.
+ * A draft that was started and not written up: the photo if there is one, centred on a
+ * one-line caption ("photo · 4:42 pm") and two quiet links beneath it. "let it go" is two
+ * taps: the first arms it for four seconds, the second discards. If that fails the row
+ * stays and says so.
  */
 function DraftRow({ draft }: { draft: Meal }) {
   const t = useTheme();
   const discardDraft = useFood((s) => s.discardDraft);
   const [armed, setArmed] = useState(false);
+  const [note, setNote] = useState<string | null>(null);
   const photo = draft.photo_paths[0];
   const kind = photo ? 'photo' : draft.source === 'barcode' ? 'barcode' : 'note';
   const when = formatTime(draft.eaten_at, TZ);
@@ -180,21 +185,22 @@ function DraftRow({ draft }: { draft: Meal }) {
       return;
     }
     setArmed(false);
-    discardDraft(draft.id).catch(() => {});
+    setNote(null);
+    discardDraft(draft.id).catch(() => setNote('couldn’t let that one go just now.'));
   };
 
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-start', gap: t.space.md }}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
       {photo ? <Thumb path={photo} /> : null}
-      <View style={{ flex: 1, marginLeft: -t.space.xs }}>
-        <Text
-          variant="note"
-          tone="soft"
-          numberOfLines={1}
-          style={{ marginLeft: t.space.xs, minHeight: t.size.thumb / 2 }}
-        >
+      <View style={{ flex: 1 }}>
+        <Text variant="note" tone="soft" numberOfLines={1}>
           {kind} · {when}
         </Text>
+        {note ? (
+          <Text variant="note" tone="soft" numberOfLines={1}>
+            {note}
+          </Text>
+        ) : null}
         <LinkRow>
           <LinkLabel
             label="finish"
@@ -227,7 +233,6 @@ function LoadingRows() {
               <View style={block(i === 0 ? '70%' : '55%')} />
             </View>
             <View style={block(t.space.xl)} />
-            <View style={{ width: t.size.thumb }} />
           </View>
         ))}
       </View>

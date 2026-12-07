@@ -2,7 +2,7 @@ import { type BarcodeScanningResult, CameraView, useCameraPermissions } from 'ex
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Linking, Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Breathing, Button, EntryBar, LinkLabel, Text } from '@/components';
@@ -12,7 +12,7 @@ import { ProductSheet } from '@/features/food/components/entry/ProductSheet';
 import { useUndoLog } from '@/features/food/components/entry/UndoLine';
 import { putAnalysis } from '@/features/food/components/log/analysisCache';
 import { deviceTimeZone, guessMealType } from '@/features/food/domain/day';
-import { newLocalId } from '@/features/food/domain/nutrition';
+import { lowerFirst, newLocalId } from '@/features/food/domain/nutrition';
 import type { BarcodeProduct, DraftItem, Macros } from '@/features/food/domain/types';
 import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
@@ -30,10 +30,11 @@ type Phase =
   | { kind: 'missing'; code: string }
   | { kind: 'error' };
 
+/** The product as a draft item, its name in the journal's case (a brand keeps its capitals). */
 const barcodeItem = (product: BarcodeProduct, grams: number, macros: Macros): DraftItem => ({
   ...macros,
   local_id: newLocalId(),
-  name: product.name,
+  name: lowerFirst(product.name),
   portion_desc: `${Math.round(grams)} g`,
   grams,
   confidence: 'high',
@@ -131,35 +132,29 @@ export default function ScanBarcode() {
   }
 
   if (!permission.granted) {
-    const describe = () => router.replace('/food/text');
+    // Once the system won't ask again, "allow the camera" opens the app's settings.
+    const allow = () =>
+      permission.canAskAgain ? void requestPermission() : void Linking.openSettings();
     return (
       <EntryPage
         title="the camera is off"
         bar={
-          permission.canAskAgain ? (
-            <EntryBar
-              // "cancel · describe it instead" and the pill don't fit at 375pt, so the
-              // second link takes the bar's line, never clipped.
-              line={
-                <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
-                  <LinkLabel label="describe it instead" onPress={describe} />
-                </View>
-              }
-              links={<LinkLabel label="cancel" onPress={leave} />}
-              primary={
-                <Button size="pill" label="allow the camera" onPress={() => requestPermission()} />
-              }
-            />
-          ) : (
-            <EntryBar
-              links={<LinkLabel label="cancel" onPress={leave} />}
-              primary={<Button size="pill" label="describe it instead" onPress={describe} />}
-            />
-          )
+          <EntryBar
+            links={<LinkLabel label="cancel" onPress={leave} />}
+            primary={<Button size="pill" label="allow the camera" onPress={allow} />}
+          />
         }
       >
+        {/* The second path lives in the sentence, so the bar is "cancel" + "allow the camera". */}
         <Text variant="body" tone="soft">
-          scanning a barcode needs the camera. you can allow it, or just write down what you ate
+          scanning a barcode needs the camera. you can allow it, or just{' '}
+          <Text
+            accessibilityRole="link"
+            accessibilityLabel="describe it"
+            onPress={() => router.replace('/food/text')}
+          >
+            describe it
+          </Text>{' '}
           and it’ll be worked out from that.
         </Text>
       </EntryPage>
@@ -204,7 +199,11 @@ export default function ScanBarcode() {
             },
           ]}
         >
-          <Text variant="title" style={{ color: OVERLAY.ink, lineHeight: 26 }}>
+          <Text
+            variant="title"
+            // The glyph sits high in its line box; a tighter line height centres it in the disc.
+            style={{ color: OVERLAY.ink, lineHeight: t.type.title.fontSize + t.space.xs }}
+          >
             ×
           </Text>
         </Pressable>
@@ -266,9 +265,17 @@ type MissProps = {
   onScanAgain: () => void;
 };
 
-/** The sheet for a product that isn't known, or a lookup that didn't come back. */
+/**
+ * The sheet for a product that isn't known, or a lookup that didn't come back. The
+ * third path ("type it") lives in the title sentence, so the bar is one link and one pill.
+ */
 function MissSheet({ code, onPhotographLabel, onTypeIt, onScanAgain }: MissProps) {
   const t = useTheme();
+  const typeIt = (
+    <Text accessibilityRole="link" accessibilityLabel="type it" onPress={onTypeIt}>
+      type it
+    </Text>
+  );
   return (
     <View
       style={[
@@ -281,10 +288,12 @@ function MissSheet({ code, onPhotographLabel, onTypeIt, onScanAgain }: MissProps
       ]}
     >
       <View style={{ padding: t.space.lg, paddingBottom: 0, gap: t.space.sm }}>
-        <Text variant="title">
-          {code !== null
-            ? 'not in the database. photograph the label, or type it?'
-            : 'the lookup didn’t come back. try again, or type it?'}
+        <Text variant="title" tone="soft">
+          {code !== null ? (
+            <>not in the database. photograph the label, or {typeIt}?</>
+          ) : (
+            <>the lookup didn’t come back. try again, or {typeIt}?</>
+          )}
         </Text>
         {code !== null ? (
           <Text variant="mono" tone="soft">
@@ -295,22 +304,20 @@ function MissSheet({ code, onPhotographLabel, onTypeIt, onScanAgain }: MissProps
       {code !== null ? (
         <EntryBar
           edge={false}
-          // "scan again · type it" and a 232pt pill don't fit at 375pt: "type it" takes the line.
-          line={
-            <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
-              <LinkLabel label="type it" onPress={onTypeIt} />
-            </View>
-          }
           links={<LinkLabel label="scan again" onPress={onScanAgain} />}
           primary={
-            <Button size="pill" label="photograph the label" onPress={() => onPhotographLabel(code)} />
+            <Button
+              size="pill"
+              label="photograph the label"
+              onPress={() => onPhotographLabel(code)}
+            />
           }
         />
       ) : (
         <EntryBar
           edge={false}
-          links={<LinkLabel label="scan again" onPress={onScanAgain} />}
-          primary={<Button size="pill" label="type it" onPress={onTypeIt} />}
+          links={<LinkLabel label="type it" onPress={onTypeIt} />}
+          primary={<Button size="pill" label="try again" onPress={onScanAgain} />}
         />
       )}
     </View>
@@ -322,5 +329,4 @@ const styles = StyleSheet.create({
   close: { alignItems: 'center', justifyContent: 'center' },
   cancel: { alignSelf: 'center', justifyContent: 'center' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
-  lineLink: { alignSelf: 'flex-start' },
 });

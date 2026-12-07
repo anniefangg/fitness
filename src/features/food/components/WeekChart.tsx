@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Pressable, View } from 'react-native';
-import Svg, { Line, Rect } from 'react-native-svg';
+import Svg, { Line, Path } from 'react-native-svg';
 
 import { HAIRLINE_HEIGHT, Rule, Text } from '@/components';
 import { useTheme } from '@/theme';
@@ -20,30 +20,45 @@ const dayLetter = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'narrow' }).toLowerCase();
 
 /**
- * Seven strokes on paper. A bar says only that the day was written on; it never changes
- * above the target hairline, which is drawn behind the bars. A blank day is just its
- * letter. Today's bar and letter are in ink. Each column opens that day's page.
+ * A bar standing on the baseline: square at the foot, two arcs at the top. `h` is at
+ * least `w`, so the shortest bar is a half-circle on the line, never a floating pill.
+ */
+const barPath = (x: number, top: number, w: number, bottom: number) => {
+  const r = w / 2;
+  return [
+    `M ${x} ${bottom}`,
+    `L ${x} ${top + r}`,
+    `A ${r} ${r} 0 0 1 ${x + w} ${top + r}`,
+    `L ${x + w} ${bottom}`,
+    'Z',
+  ].join(' ');
+};
+
+/**
+ * Seven strokes on paper, each standing on the baseline Rule. A bar says only that the
+ * day was written on; it never changes above the target hairline, which is drawn behind
+ * the bars across the full width. A blank day is just its letter. Today's bar and letter
+ * are in ink. The columns and the 44pt-tall day letters both open that day's page.
  */
 export function WeekChart({ days, target, today, onPressDay }: Props) {
   const t = useTheme();
   const [width, setWidth] = useState(0);
   const height = t.space.xxl * 2 + t.space.md;
   const barW = t.size.chartBar;
-  const radius = t.radius.sm;
   const col = width > 0 ? width / days.length : 0;
   const peak = Math.max(target, ...days.map((d) => d.kcal)) * 1.08 || 1;
   const yOf = (kcal: number) => height - (kcal / peak) * height;
   const xOf = (i: number) => i * col + (col - barW) / 2;
 
   return (
-    <View style={{ gap: t.space.xs }}>
+    <View>
       <View onLayout={(e) => setWidth(e.nativeEvent.layout.width)} style={{ height }}>
         {width > 0 ? (
           <Svg width={width} height={height}>
             {target > 0 ? (
               <Line
-                x1={xOf(0)}
-                x2={xOf(days.length - 1) + barW}
+                x1={0}
+                x2={width}
                 y1={yOf(target)}
                 y2={yOf(target)}
                 stroke={t.color.chart.target}
@@ -55,13 +70,9 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
               if (d.meal_count === 0) return null;
               const h = Math.max(barW, height - yOf(d.kcal));
               return (
-                <Rect
+                <Path
                   key={d.day}
-                  x={xOf(i)}
-                  y={height - h}
-                  width={barW}
-                  height={h}
-                  rx={radius}
+                  d={barPath(xOf(i), height - h, barW, height)}
                   fill={d.day === today ? t.color.inkSoft : t.color.chart.barLogged}
                 />
               );
@@ -84,17 +95,43 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
       </View>
       <Rule />
       <View style={{ flexDirection: 'row' }}>
-        {days.map((d) => (
-          <Text
-            key={d.day}
-            variant="label"
-            tone={d.day === today ? 'ink' : 'faint'}
-            style={{ flex: 1, textAlign: 'center' }}
-          >
-            {dayLetter(d.day)}
-          </Text>
-        ))}
+        {days.map((d) => {
+          const letter = (
+            <Text
+              variant="label"
+              tone={d.day === today ? 'ink' : 'faint'}
+              style={{ textAlign: 'center' }}
+            >
+              {dayLetter(d.day)}
+            </Text>
+          );
+          return onPressDay ? (
+            <Pressable
+              key={d.day}
+              accessibilityRole="link"
+              accessibilityLabel={d.day}
+              onPress={() => onPressDay(d.day)}
+              style={({ pressed }) => ({
+                flex: 1,
+                minHeight: t.size.row,
+                justifyContent: 'center',
+                opacity: pressed ? 0.6 : 1,
+              })}
+            >
+              {letter}
+            </Pressable>
+          ) : (
+            <View key={d.day} style={{ flex: 1, minHeight: t.size.row, justifyContent: 'center' }}>
+              {letter}
+            </View>
+          );
+        })}
       </View>
+      {onPressDay ? (
+        <Text variant="caption" tone="soft">
+          tap a day to open it
+        </Text>
+      ) : null}
     </View>
   );
 }

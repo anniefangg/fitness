@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
-import { Image, View } from 'react-native';
+import { Image, StyleSheet, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Breathing, LinkLabel, Text } from '@/components';
+import { Breathing, EntryBar, LinkLabel, Text } from '@/components';
 import { useTheme } from '@/theme';
 
 import { useArmed } from './useArmed';
@@ -17,7 +18,11 @@ const CAPTION = { looking: 'looking at your plate…', writing: 'writing it down
 /** After this long the page admits it's slow, so the wait never feels like a hang. */
 export const SLOW_AFTER_MS = 8000;
 
-/** The photo, large and slowly breathing, with a one-line serif caption. */
+/**
+ * A whole page: the photo, large and slowly breathing, with a one-line serif caption,
+ * and the module's one bar at the foot with a quiet "let it go" and no primary, so the
+ * leaving link sits where it does on every other flow page, never centred mid-screen.
+ */
 export function AnalyzingState({ uri, phase, onCancel }: Props) {
   const t = useTheme();
   const [slow, setSlow] = useState(false);
@@ -36,31 +41,48 @@ export function AnalyzingState({ uri, phase, onCancel }: Props) {
   };
 
   return (
-    <View style={{ flex: 1, justifyContent: 'center', gap: t.space.lg }}>
-      <Breathing>
-        {uri ? (
-          <Image source={{ uri }} accessibilityIgnoresInvertColors style={frame} />
-        ) : (
-          <View style={frame} />
-        )}
-      </Breathing>
-      <View style={{ alignItems: 'center', gap: t.space.xs }}>
-        <Text variant="note" tone="soft" style={{ textAlign: 'center' }}>
-          {CAPTION[phase]}
-        </Text>
-        {slow ? (
-          <Text variant="caption" tone="faint" style={{ textAlign: 'center' }}>
-            taking a while…
+    <SafeAreaView
+      edges={['top', 'left', 'right']}
+      style={[styles.fill, { backgroundColor: t.color.paper }]}
+    >
+      <View style={[styles.fill, styles.center, { padding: t.space.lg, gap: t.space.lg }]}>
+        <Breathing style={styles.wide}>
+          {uri ? (
+            <Image source={{ uri }} accessibilityIgnoresInvertColors style={frame} />
+          ) : (
+            <View style={frame} />
+          )}
+        </Breathing>
+        <View style={[styles.center, { gap: t.space.xs }]}>
+          <Text variant="note" tone="soft" style={styles.centerText}>
+            {CAPTION[phase]}
           </Text>
-        ) : null}
-        {onCancel ? (
-          <LinkLabel
-            label={cancel.armed ? 'tap again to let it go' : 'cancel'}
-            tone={cancel.armed ? 'ink' : 'soft'}
-            onPress={() => cancel.press(onCancel)}
-          />
-        ) : null}
+          {slow ? (
+            <Text variant="caption" tone="faint" style={styles.centerText}>
+              taking a while…
+            </Text>
+          ) : null}
+        </View>
       </View>
-    </View>
+      {onCancel ? (
+        <EntryBar
+          line={cancel.armed ? 'tap again to let it go' : ' '}
+          links={
+            <LinkLabel
+              label="let it go"
+              tone={cancel.armed ? 'ink' : 'soft'}
+              onPress={() => cancel.press(onCancel)}
+            />
+          }
+        />
+      ) : null}
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  wide: { width: '100%' },
+  center: { alignItems: 'center', justifyContent: 'center' },
+  centerText: { textAlign: 'center' },
+});

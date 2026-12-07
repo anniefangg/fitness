@@ -1,7 +1,7 @@
 import { type ReactNode } from 'react';
 import { Pressable, type PressableProps, StyleSheet, View, type ViewProps } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { size, useTheme } from '@/theme';
 
 import { STROKE } from './Button';
 import { Text } from './Text';
@@ -17,7 +17,14 @@ type ChipProps = Omit<PressableProps, 'children'> & {
  * The one chip: mono label in the section's voice, hairline stroke, 44pt tall.
  * Selected is an ink stroke on sunken paper; unselected is a quiet outline.
  */
-export function Chip({ label, selected = false, size = 'md', disabled, style, ...rest }: ChipProps) {
+export function Chip({
+  label,
+  selected = false,
+  size = 'md',
+  disabled,
+  style,
+  ...rest
+}: ChipProps) {
   const t = useTheme();
   return (
     <Pressable
@@ -83,7 +90,7 @@ export function Chips<T extends string>({ options, value, onChange, label, size 
 
 const styles = StyleSheet.create({
   chip: { borderWidth: STROKE, alignItems: 'center', justifyContent: 'center' },
-  md: { minHeight: 44 },
-  sm: { minHeight: 32 },
+  md: { minHeight: size.row },
+  sm: { minHeight: size.chipSm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },
 });

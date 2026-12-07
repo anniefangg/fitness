@@ -1,37 +1,26 @@
-import { Children, Fragment, type ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, type ReactNode } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-import { Text } from './Text';
-
 type Props = { children: ReactNode };
 
 /**
- * A row of adjacent LinkLabels ("finish · let it go", "week · targets"): a faint " · "
- * between each pair and 16pt between the hit areas, so two links never read as one
- * phrase and a tap at the edge of one never lands on its neighbour.
+ * A row of adjacent LinkLabels ("finish · let it go", "week · targets"). The " ·" is
+ * set inside the preceding label at word spacing (one dot rule), so the row reads as one
+ * quiet phrase; hit areas touch horizontally and are 44pt tall. The row starts 4pt
+ * left of its container so the first label's text sits on the page edge.
  */
 export function LinkRow({ children }: Props) {
   const t = useTheme();
   const items = Children.toArray(children).filter(Boolean);
   return (
-    <View style={[styles.row, { columnGap: t.space.md }]}>
-      {items.map((child, i) => (
-        <Fragment key={i}>
-          {i > 0 ? (
-            <Text
-              variant="label"
-              tone="faint"
-              accessibilityElementsHidden
-              importantForAccessibility="no-hide-descendants"
-            >
-              ·
-            </Text>
-          ) : null}
-          {child}
-        </Fragment>
-      ))}
+    <View style={[styles.row, { marginLeft: -t.space.xs }]}>
+      {items.map((child, i) =>
+        isValidElement<{ trailingDot?: boolean }>(child) && i < items.length - 1
+          ? cloneElement(child, { trailingDot: true })
+          : child,
+      )}
     </View>
   );
 }

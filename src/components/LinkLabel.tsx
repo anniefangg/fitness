@@ -6,18 +6,28 @@ import { Text } from './Text';
 
 type Props = Omit<PressableProps, 'children'> & {
   label: string;
-  /** `soft` by default; never faint (2.4:1 in light). Faint ink is for decoration only. */
+  /** `soft` by default; `ink` for the one link that matters most on a row. */
   tone?: 'ink' | 'soft' | 'accent';
+  /**
+   * Draw the " ·" separator as part of this label, in faint ink at the text's own word
+   * spacing. `LinkRow` sets it on every link but the last; the next label's 4pt padding
+   * and this one's make up the word space after the dot.
+   */
+  trailingDot?: boolean;
 };
 
-/** A quiet lowercase mono link ("week", "targets", "finish") with a 44pt hit area. */
-export function LinkLabel({ label, tone = 'soft', style, ...rest }: Props) {
+/**
+ * A quiet lowercase mono link ("week", "targets", "finish", "change"): one face (mono 13)
+ * on every page, a 44pt-tall hit area, 4pt of horizontal padding and no horizontal slop,
+ * so adjacent links in a row may touch but never overlap.
+ */
+export function LinkLabel({ label, tone = 'soft', trailingDot = false, style, ...rest }: Props) {
   const t = useTheme();
   return (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={label}
-      hitSlop={t.space.sm}
+      hitSlop={{ top: t.space.sm, bottom: t.space.sm, left: 0, right: 0 }}
       style={(state) => [
         styles.base,
         { minHeight: t.size.row, paddingHorizontal: t.space.xs, opacity: state.pressed ? 0.6 : 1 },
@@ -25,8 +35,18 @@ export function LinkLabel({ label, tone = 'soft', style, ...rest }: Props) {
       ]}
       {...rest}
     >
-      <Text variant="label" tone={tone}>
+      <Text variant="link" tone={tone}>
         {label}
+        {trailingDot ? (
+          <Text
+            variant="link"
+            tone="faint"
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+          >
+            {' ·'}
+          </Text>
+        ) : null}
       </Text>
     </Pressable>
   );

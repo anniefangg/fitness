@@ -4,11 +4,13 @@ import {
   aiItemToDraft,
   draftFromRow,
   fromPer100g,
+  lowerFirst,
   manualItem,
   newLocalId,
   oilQuickAdd,
   scaleItem,
   setGrams,
+  splitAside,
   sumMacros,
 } from '../nutrition';
 import type { AiItem, DraftItem, MealItemRow } from '../types';
@@ -62,7 +64,13 @@ describe('scaleItem', () => {
   it('freezes a base-less item as its own base on first use', () => {
     const { base: _dropped, ...bare } = draft();
     const half = scaleItem(bare, 0.5);
-    expect(half.base).toEqual({ kcal: 149, protein_g: 13.1, carbs_g: 1.6, fat_g: 10.3, grams: 100 });
+    expect(half.base).toEqual({
+      kcal: 149,
+      protein_g: 13.1,
+      carbs_g: 1.6,
+      fat_g: 10.3,
+      grams: 100,
+    });
     expect(scaleItem(half, 1).kcal).toBe(149);
   });
 
@@ -182,7 +190,48 @@ describe('aiItemToDraft and draftFromRow', () => {
     expect(scaleItem(d, 1).kcal).toBe(149);
     const plain = draftFromRow({ ...row, ai_original: null });
     expect(plain.scale).toBe(1);
-    expect(plain.base).toEqual({ kcal: 224, protein_g: 19.7, carbs_g: 2.4, fat_g: 15.5, grams: 150 });
+    expect(plain.base).toEqual({
+      kcal: 224,
+      protein_g: 19.7,
+      carbs_g: 2.4,
+      fat_g: 15.5,
+      grams: 150,
+    });
+  });
+});
+
+describe('lowerFirst and splitAside', () => {
+  it('drops the first capital but keeps brand case', () => {
+    expect(lowerFirst('Grilled chicken thigh')).toBe('grilled chicken thigh');
+    expect(lowerFirst('Pret Chicken & Avocado Sandwich')).toBe('Pret Chicken & Avocado Sandwich');
+    expect(lowerFirst("McVitie's")).toBe("McVitie's");
+    expect(lowerFirst('')).toBe('');
+  });
+
+  it('moves a trailing parenthetical into an aside', () => {
+    expect(splitAside('Olive oil (hidden)')).toEqual({ name: 'olive oil', aside: 'hidden' });
+    expect(splitAside('Basmati rice')).toEqual({ name: 'basmati rice', aside: null });
+    expect(splitAside('Rice ()')).toEqual({ name: 'rice', aside: null });
+  });
+
+  it('names items in the journal case where they are made', () => {
+    expect(oilQuickAdd('oil', 'tsp').name).toBe('olive oil');
+    expect(oilQuickAdd('butter', 'tbsp').name).toBe('butter');
+    expect(
+      manualItem('Flat white', { kcal: 170, protein_g: 9, carbs_g: 13, fat_g: 9 }, 250).name,
+    ).toBe('flat white');
+    expect(
+      manualItem('Alpro Oat Drink', { kcal: 46, protein_g: 0.3, carbs_g: 7, fat_g: 1.5 }, 100).name,
+    ).toBe('Alpro Oat Drink');
+    const d = aiItemToDraft(ai, 0);
+    expect(d.name).toBe('scrambled eggs');
+    expect(d.portion_desc).toBe('2 large eggs');
+    expect(d.ai_original?.name).toBe('Scrambled eggs');
+    const hidden = aiItemToDraft({ ...ai, name: 'Olive oil (hidden)', portion_desc: '1 tsp' }, 1);
+    expect(hidden.name).toBe('olive oil');
+    expect(hidden.portion_desc).toBe('1 tsp, hidden');
+    const bare = aiItemToDraft({ ...ai, name: 'Olive oil (hidden)', portion_desc: '' }, 2);
+    expect(bare.portion_desc).toBe('hidden');
   });
 });
 

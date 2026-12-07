@@ -80,5 +80,24 @@ export const fmtZoneCity = (tz: string): string => {
   return city.replace(/_/g, ' ').toLowerCase();
 };
 
+/**
+ * A store or system error in the journal's voice: each sentence starts lowercase (a
+ * proper-noun phrase like "Open Food Facts" keeps its capitals), and the line ends in a
+ * full stop. "Couldn’t read that meal just now. Try again?" → "couldn’t read that meal
+ * just now. try again?"
+ */
+export const softError = (msg: string): string => {
+  const text = msg.trim().replace(/\s+/g, ' ');
+  if (text.length === 0) return 'something went wrong just now.';
+  const lowered = text.replace(
+    /(^|[.!?]\s+)([A-Z])([^\s]*)(\s+[A-Z]?)?/g,
+    (all, lead, cap, rest, next) => {
+      const properNoun = /[A-Z]/.test(rest) || (next !== undefined && /[A-Z]$/.test(next));
+      return properNoun ? all : `${lead}${cap.toLowerCase()}${rest}${next ?? ''}`;
+    },
+  );
+  return /[.!?…]$/.test(lowered) ? lowered : `${lowered}.`;
+};
+
 export const isDayString = (s: unknown): s is string =>
   typeof s === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(s) && !Number.isNaN(Date.parse(s));

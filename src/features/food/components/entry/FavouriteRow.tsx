@@ -5,6 +5,11 @@ import { DiaryRow } from './DiaryRow';
 type Props = {
   name: string;
   kcal: number;
+  /**
+   * Favourites have no photos, but when the recents beneath them do, the page passes
+   * `null` so both lists reserve the slot and the kcal column is one vertical page-wide.
+   */
+  thumb?: null;
   onPress: () => void;
   onRemove: () => void;
   busy?: boolean;
@@ -15,7 +20,7 @@ type Props = {
  * A saved meal. Tap logs it again. A long press arms it; a second tap while
  * armed removes it (ConfirmButton's two-tap rule), and it disarms on its own.
  */
-export function FavouriteRow({ name, kcal, onPress, onRemove, busy, disabled }: Props) {
+export function FavouriteRow({ name, kcal, thumb, onPress, onRemove, busy, disabled }: Props) {
   const [armed, setArmed] = useState(false);
 
   useEffect(() => {
@@ -29,6 +34,7 @@ export function FavouriteRow({ name, kcal, onPress, onRemove, busy, disabled }: 
       title={name}
       caption={armed ? 'tap again to remove it from favourites' : undefined}
       kcal={kcal}
+      thumb={thumb}
       armed={armed}
       busy={busy}
       disabled={disabled}

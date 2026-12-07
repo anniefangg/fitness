@@ -3,7 +3,7 @@
  */
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
 import { LinkLabel, LinkRow, Screen, Text, TextField } from '@/components';
@@ -11,6 +11,7 @@ import { EditorSkeleton } from '@/features/food/components/log/EditorSkeleton';
 import { MealEditor } from '@/features/food/components/log/MealEditor';
 import { useArmed } from '@/features/food/components/log/useArmed';
 import { draftFromRow } from '@/features/food/domain/nutrition';
+import { softError } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
 
@@ -29,6 +30,17 @@ export default function MealDetail() {
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
+
+  // The editor compares its items to these by identity to know whether anything changed,
+  // so they are rebuilt only when the meal itself was saved, never on a parent re-render
+  // (arming "delete", naming a favourite) that would otherwise make "cancel" ask twice.
+  const rows = meal?.items;
+  const updatedAt = meal?.updated_at;
+  const initialItems = useMemo(
+    () => (rows ?? []).map(draftFromRow),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [updatedAt],
+  );
 
   const paths = meal?.photo_paths;
   useEffect(() => {
@@ -54,7 +66,8 @@ export default function MealDetail() {
   }
 
   // Breathing paper while the signed photo URLs come back, never a blank page.
-  if (!meal || photos === null) return <EditorSkeleton photo={(meal?.photo_paths.length ?? 1) > 0} />;
+  if (!meal || photos === null)
+    return <EditorSkeleton photo={(meal?.photo_paths.length ?? 1) > 0} />;
 
   const favourite = async () => {
     const n = name.trim();
@@ -65,7 +78,7 @@ export default function MealDetail() {
       setSaved(true);
       setNaming(false);
     } catch (e) {
-      setError((e as Error).message);
+      setError(softError((e as Error).message));
     }
   };
 
@@ -75,7 +88,7 @@ export default function MealDetail() {
       await deleteMeal(id);
       router.replace('/food');
     } catch (e) {
-      setError((e as Error).message);
+      setError(softError((e as Error).message));
     }
   };
 
@@ -84,7 +97,7 @@ export default function MealDetail() {
       key={meal.updated_at}
       mealId={id}
       mode="edit"
-      initialItems={meal.items.map(draftFromRow)}
+      initialItems={initialItems}
       photos={photos}
       photoPaths={meal.photo_paths}
       mealType={meal.meal_type}

@@ -16,6 +16,7 @@ import {
   sumMacros,
 } from '@/features/food/domain/nutrition';
 import type { AiItem, AnalyzeResponse, DraftItem, MealType } from '@/features/food/domain/types';
+import { softError } from '@/features/food/format';
 import { type MealPatch, useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
 
@@ -44,7 +45,7 @@ export type MealEditorProps = {
   clarifyingQuestion?: string | null;
   mode: 'confirm' | 'edit';
   onSave: (patch: MealPatch) => Promise<void>;
-  /** Confirm mode: the quiet "discard" link (two taps: it deletes the only copy of a photo). */
+  /** Confirm mode: the quiet "let it go" link (two taps: the draft and its photo go with it). */
   onDiscard?: () => Promise<void>;
   /** Edit mode: the quiet "cancel" link (two taps once something has changed). */
   onCancel?: () => void;
@@ -108,7 +109,7 @@ export function MealEditor(props: MealEditorProps) {
         hint: `rename "${item.name}" to "${newName}", re-estimate only this item`,
       });
       const ai: AiItem | undefined = res.items[0];
-      if (!ai) throw new Error("couldn't place that one. try another name?");
+      if (!ai) throw new Error('couldn’t place that one. try another name?');
       const position = items.findIndex((i) => i.local_id === item.local_id);
       const fresh: DraftItem = {
         ...aiItemToDraft({ ...ai, name: newName }, position),
@@ -117,7 +118,7 @@ export function MealEditor(props: MealEditorProps) {
       };
       replaceItem(item.local_id, fresh);
     } catch (e) {
-      setError((e as Error).message);
+      setError(softError((e as Error).message));
     } finally {
       setBusyId(null);
     }
@@ -137,7 +138,7 @@ export function MealEditor(props: MealEditorProps) {
       setItems((list) => [...fresh, ...list.filter((i) => i.item_source !== 'ai')]);
       setQuestion(res.clarifying_question);
     } catch (e) {
-      setError((e as Error).message);
+      setError(softError((e as Error).message));
     } finally {
       setBusyId(null);
     }
@@ -157,7 +158,7 @@ export function MealEditor(props: MealEditorProps) {
       setItems((list) => [...fresh, ...list.filter((i) => i.item_source !== 'ai')]);
       setQuestion(added.analysis.clarifying_question);
     } catch (e) {
-      setError((e as Error).message);
+      setError(softError((e as Error).message));
     } finally {
       setBusyId(null);
     }
@@ -196,7 +197,7 @@ export function MealEditor(props: MealEditorProps) {
         items: items.filter((i) => i.name.trim().length > 0),
       });
     } catch (e) {
-      setError((e as Error).message);
+      setError(softError((e as Error).message));
       setSaving(false);
     }
   };
@@ -206,26 +207,30 @@ export function MealEditor(props: MealEditorProps) {
     try {
       await props.onDiscard?.();
     } catch (e) {
-      setError((e as Error).message);
+      setError(softError((e as Error).message));
     }
   };
 
   const confirm = props.mode === 'confirm';
-  // The bar's quiet link. Discard always arms (the photo goes with the draft); cancel
-  // arms only once something has changed, and is a plain back otherwise.
+  // The bar's quiet link, in the module's two names: "let it go" leaves and loses the
+  // draft (always two taps: the photo goes with it); "cancel" leaves with nothing lost,
+  // so it arms only once something has changed and is a plain back otherwise.
   const { onCancel } = props;
   const leaveLink = confirm
     ? props.onDiscard
-      ? { label: 'discard', onPress: () => leave.press(() => void discard()) }
+      ? { label: 'let it go', onPress: () => leave.press(() => void discard()) }
       : null
     : onCancel
       ? { label: 'cancel', onPress: dirty ? () => leave.press(onCancel) : onCancel }
       : null;
   // "tap again to …" doesn't fit beside the pill at 375pt, so it goes in the bar's line.
-  const armedNote = confirm ? 'tap again to discard' : 'tap again to leave without saving';
+  const armedNote = confirm ? 'tap again to let it go' : 'tap again to leave without saving';
+  // The caption line is always drawn (blank when there is nothing to say), so arming
+  // never changes the bar's height and the pill never moves between the two taps.
+  const caption = leave.armed ? armedNote : anyRough ? 'some of this is a guess' : ' ';
 
   return (
-    <View style={{ flex: 1, backgroundColor: t.color.paper }}>
+    <View style={{ flex: 1, overflow: 'hidden', backgroundColor: t.color.paper }}>
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -252,7 +257,6 @@ export function MealEditor(props: MealEditorProps) {
             <TimeLine
               eatenAt={eatenAt}
               tz={tz}
-              defaultOpen={!confirm}
               onShift={(m) => setEatenAt((v) => shiftTime(v, m))}
             />
             <MealTypeLine value={mealType} onChange={setMealType} />
@@ -308,15 +312,14 @@ export function MealEditor(props: MealEditorProps) {
                 </Text>
               ) : null}
               <TotalsLine totals={totals} />
-              {leave.armed ? (
-                <Text variant="caption" tone="soft">
-                  {armedNote}
-                </Text>
-              ) : anyRough ? (
-                <Text variant="caption" tone="soft">
-                  some of this is a guess
-                </Text>
-              ) : null}
+              <Text
+                variant="caption"
+                tone="soft"
+                accessibilityElementsHidden={caption === ' '}
+                style={{ minHeight: t.type.caption.lineHeight }}
+              >
+                {caption}
+              </Text>
             </View>
           }
           links={

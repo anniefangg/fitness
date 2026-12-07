@@ -5,7 +5,6 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
 import { Button, EntryBar, LinkLabel, Screen, Text } from '@/components';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
@@ -22,12 +21,10 @@ import { useArmed } from '@/features/food/components/log/useArmed';
 import { aiItemToDraft, draftFromRow } from '@/features/food/domain/nutrition';
 import { prepareForUpload } from '@/features/food/photo';
 import { useFood } from '@/features/food/store';
-import { useTheme } from '@/theme';
 
 type Reading = 'idle' | 'running' | 'failed';
 
 export default function LogResults() {
-  const t = useTheme();
   const { mealId } = useLocalSearchParams<{ mealId: string }>();
   const { meals, loaded, load, analyze, uploadPhoto, confirmMeal, discardDraft, photoUrl } =
     useFood();
@@ -151,7 +148,8 @@ export default function LogResults() {
   }
 
   // Breathing paper while the meal and its signed photo URLs come back, never a blank page.
-  if (!meal || photos === null) return <EditorSkeleton photo={(meal?.photo_paths.length ?? 1) > 0} />;
+  if (!meal || photos === null)
+    return <EditorSkeleton photo={(meal?.photo_paths.length ?? 1) > 0} />;
 
   if (needsReading && reading === 'failed') {
     return (
@@ -159,18 +157,10 @@ export default function LogResults() {
         title="couldn’t read that one"
         bar={
           <EntryBar
-            // "discard · describe it" beside the pill overruns 375pt: "describe it" takes the line.
-            line={
-              <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
-                <LinkLabel
-                  label="describe it"
-                  onPress={() => router.replace(`/food/text?mealId=${mealId}`)}
-                />
-              </View>
-            }
+            line={discard.armed ? 'tap again to let it go' : ' '}
             links={
               <LinkLabel
-                label={discard.armed ? 'tap again to discard' : 'discard'}
+                label="let it go"
                 tone={discard.armed ? 'ink' : 'soft'}
                 onPress={() => discard.press(() => void onDiscard())}
               />
@@ -179,8 +169,17 @@ export default function LogResults() {
           />
         }
       >
+        {/* The second path lives in the sentence, so the bar stays "let it go" + "try again". */}
         <Text variant="body" tone="soft">
-          try again, or describe it in words? the photo stays until you decide.
+          try again, or{' '}
+          <Text
+            accessibilityRole="link"
+            accessibilityLabel="describe it"
+            onPress={() => router.replace(`/food/text?mealId=${mealId}`)}
+          >
+            describe it
+          </Text>{' '}
+          in words? the photo stays until you decide.
         </Text>
       </EntryPage>
     );
@@ -188,9 +187,7 @@ export default function LogResults() {
 
   if (needsReading) {
     return (
-      <Screen>
-        <AnalyzingState uri={photos[0] ?? null} phase="looking" onCancel={() => void onDiscard()} />
-      </Screen>
+      <AnalyzingState uri={photos[0] ?? null} phase="looking" onCancel={() => void onDiscard()} />
     );
   }
 
@@ -209,7 +206,3 @@ export default function LogResults() {
     />
   );
 }
-
-const styles = StyleSheet.create({
-  lineLink: { alignSelf: 'flex-start' },
-});

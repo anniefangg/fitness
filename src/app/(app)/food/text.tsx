@@ -1,5 +1,5 @@
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet } from 'react-native';
 
 import { Breathing, Button, EntryBar, LinkLabel, Text, TextField } from '@/components';
@@ -11,17 +11,33 @@ import { useTheme } from '@/theme';
 
 /**
  * Describe a meal in words. Also the fallback when a photo failed: then
- * ?mealId= carries the existing draft so nothing is created twice.
+ * ?mealId= carries the existing draft so nothing is created twice, and its
+ * photo rides through to the results page.
  */
 export default function DescribeMeal() {
   const t = useTheme();
   const { mealId: existingMealId } = useLocalSearchParams<{ mealId?: string }>();
-  const { createDraft, analyze, discardDraft } = useFood();
+  const { meals, createDraft, analyze, discardDraft, photoUrl } = useFood();
   const [text, setText] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   // The draft this page made, kept across a failed analysis so "try again" reuses it.
   const ownDraft = useRef<string | null>(null);
+
+  // Leaving any other way (swipe back, hardware back) lets the page's own draft go too,
+  // so Today never shows a "still open" line for words that were never written.
+  useEffect(
+    () => () => {
+      const id = ownDraft.current;
+      ownDraft.current = null;
+      if (id)
+        useFood
+          .getState()
+          .discardDraft(id)
+          .catch(() => {});
+    },
+    [],
+  );
 
   const trimmed = text.trim();
   const canSubmit = trimmed.length > 0 && !busy;
@@ -36,14 +52,21 @@ export default function DescribeMeal() {
         mealId = await createDraft('text');
         ownDraft.current = mealId;
       }
-      const result = await analyze({ meal_id: mealId, text: trimmed });
+      // A failed photo's draft keeps its photo: the paths come through, resolved for display.
+      const photoPaths = meals.find((m) => m.id === mealId)?.photo_paths ?? [];
+      const [result, urls] = await Promise.all([
+        analyze({ meal_id: mealId, text: trimmed }),
+        Promise.all(photoPaths.map((p) => photoUrl(p).catch(() => null))),
+      ]);
       putAnalysis(mealId, {
         items: result.items.map((ai, i) => aiItemToDraft(ai, i)),
         meal_type_guess: result.meal_type_guess,
         clarifying_question: result.clarifying_question,
-        photo_uris: [],
-        photo_paths: [],
+        photo_uris: urls.filter((u): u is string => u != null),
+        photo_paths: photoPaths,
       });
+      // The draft is handed on; leaving must not discard it.
+      ownDraft.current = null;
       router.replace(`/food/log/${mealId}`);
     } catch {
       // Only true when the draft itself never got made.
@@ -103,7 +126,13 @@ export default function DescribeMeal() {
         />
       }
     >
-      <Breathing active={busy}>
+      {/*
+       * The page is the field: raised paper from under the title to the bar, no stroke,
+       * and the placeholder in the note face so the prompt reads as a pencilled example.
+       * A TextInput has one font for placeholder and text, so the italic is swapped in
+       * only while the field is empty.
+       */}
+      <Breathing active={busy} style={styles.fill}>
         <TextField
           multiline
           autoFocus
@@ -112,7 +141,12 @@ export default function DescribeMeal() {
           editable={!busy}
           placeholder="two eggs on sourdough with butter"
           accessibilityLabel="describe the meal"
-          style={[styles.field, { minHeight: t.size.fieldMinH }]}
+          style={[
+            styles.fill,
+            styles.field,
+            { borderWidth: 0, borderRadius: t.radius.md, padding: t.space.md },
+            text.length === 0 ? { fontFamily: t.type.note.fontFamily } : null,
+          ]}
         />
       </Breathing>
     </EntryPage>
@@ -120,6 +154,7 @@ export default function DescribeMeal() {
 }
 
 const styles = StyleSheet.create({
+  fill: { flex: 1 },
   field: { textAlignVertical: 'top' },
   off: { opacity: 0.4 },
 });

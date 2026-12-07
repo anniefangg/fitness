@@ -4,6 +4,7 @@
  * always has data. Pure: no IO. Only demo/db.ts reads this.
  */
 import { addDays, deviceTimeZone, localDayOf, startOfDayIso } from '../domain/day';
+import { lowerFirst } from '../domain/nutrition';
 import type {
   AiItem,
   Confidence,
@@ -158,7 +159,7 @@ const itemRow = (mealId: string, source: MealSource, f: Food, position: number):
   return {
     id: `${mealId}-i${position}`,
     meal_id: mealId,
-    name: f.name,
+    name: lowerFirst(f.name),
     portion_desc: f.portion,
     grams: f.grams,
     kcal: f.kcal,

@@ -7,6 +7,7 @@ import {
   mealDay,
   mealKcal,
   mealTitle,
+  mealTitleShort,
   weekSummary,
 } from '../summary';
 import type { AiItem, Meal, MealItemRow } from '../types';
@@ -107,6 +108,33 @@ describe('mealKcal and mealTitle', () => {
     expect(mealTitle(meal('c', '2026-12-01T08:00:00Z', [item('c', 'Flat white', 1)]))).toBe(
       'flat white',
     );
+  });
+});
+
+describe('mealTitleShort', () => {
+  it('names the first item and counts the rest', () => {
+    expect(mealTitleShort(meals[0])).toBe('eggs + 2 more');
+    expect(mealTitleShort(meals[1])).toBe('crisps');
+    expect(
+      mealTitleShort(
+        meal('x', '2026-12-01T08:00:00Z', [item('x', 'Porridge oats', 1), item('x', 'Milk', 1)]),
+      ),
+    ).toBe('porridge oats + 1 more');
+  });
+
+  it('falls back to the note, then "meal", and keeps brand case', () => {
+    expect(mealTitleShort(meal('y', '2026-12-01T08:00:00Z', []))).toBe('meal');
+    expect(mealTitleShort({ ...meal('z', '2026-12-01T08:00:00Z', []), note: 'leftovers' })).toBe(
+      'leftovers',
+    );
+    expect(
+      mealTitleShort(
+        meal('b', '2026-12-01T08:00:00Z', [
+          item('b', 'Second', 1, { position: 2 }),
+          item('b', 'Pret Chicken & Avocado Sandwich', 1, { position: 1 }),
+        ]),
+      ),
+    ).toBe('Pret Chicken & Avocado Sandwich + 1 more');
   });
 });
 

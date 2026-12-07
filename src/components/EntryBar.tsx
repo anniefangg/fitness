@@ -47,7 +47,7 @@ export function EntryBar({ line, links, primary, edge = true, safe = true }: Pro
         (line ?? null)
       )}
       <View style={[styles.row, { gap: t.space.md, minHeight: t.size.pillH }]}>
-        <View style={[styles.links, { marginLeft: -t.space.xs }]}>{links ?? null}</View>
+        <View style={styles.links}>{links ?? null}</View>
         {primary ?? null}
       </View>
     </View>

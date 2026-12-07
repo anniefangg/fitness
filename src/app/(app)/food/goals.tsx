@@ -8,7 +8,7 @@ import { GoalField } from '@/features/food/components/GoalField';
 import { TodayHeader } from '@/features/food/components/TodayHeader';
 import { deviceTimeZone } from '@/features/food/domain/day';
 import type { Macros } from '@/features/food/domain/types';
-import { fmtZoneCity } from '@/features/food/format';
+import { fmtZoneCity, softError } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
 
@@ -57,7 +57,7 @@ export default function FoodGoals() {
       await setGoals(parsed);
       leave();
     } catch (e) {
-      setNote((e as Error).message);
+      setNote(softError((e as Error).message));
       setBusy(false);
     }
   };

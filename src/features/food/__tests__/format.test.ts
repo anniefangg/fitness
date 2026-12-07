@@ -12,7 +12,26 @@ import {
   fmtSpan,
   fmtZoneCity,
   isDayString,
+  softError,
 } from '../format';
+
+describe('softError', () => {
+  it('lowercases each sentence and closes the line', () => {
+    expect(softError('Couldn’t read that meal just now. Try again?')).toBe(
+      'couldn’t read that meal just now. try again?',
+    );
+    expect(softError('Couldn’t load your food log')).toBe('couldn’t load your food log.');
+    expect(softError('That meal isn’t loaded')).toBe('that meal isn’t loaded.');
+  });
+
+  it('keeps proper-noun phrases and acronyms', () => {
+    expect(softError('Open Food Facts isn’t answering right now')).toBe(
+      'Open Food Facts isn’t answering right now.',
+    );
+    expect(softError('JSON parse error')).toBe('JSON parse error.');
+    expect(softError('   ')).toBe('something went wrong just now.');
+  });
+});
 
 describe('food format', () => {
   it('writes kcal with a thousands separator and no unit', () => {

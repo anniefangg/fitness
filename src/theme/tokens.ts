@@ -10,7 +10,8 @@ export const palettes = {
     paperSunken: '#EAE3D6',
     ink: '#2B2823',
     inkSoft: '#6B645A',
-    inkFaint: '#A39B8E',
+    /** Faint ink carries content (meal times, day letters, macro labels), so it reads at 3.0:1, not 2.4. */
+    inkFaint: '#8F877A',
     line: '#D9D0C1',
     /** Olive, darkened until its label passes 4.5:1 (#5F7A4E on #FBF8F2 = 4.52). */
     accent: '#5F7A4E',
@@ -65,7 +66,7 @@ export const radius = { sm: 6, md: 12, lg: 20, photo: 14, pill: 999 } as const;
 
 /**
  * Control and tile sizes, defined once. `thumb` is the diary thumbnail and the
- * reserved slot beside every meal row; `pill` is the one primary in a bottom bar;
+ * slot reserved beside every row of a list that has a photo; `pill` is the one primary in a bottom bar;
  * `compactPill` is the day page's "+ log a meal"; `fieldMinH` the describe-it field.
  */
 export const size = {
@@ -79,6 +80,8 @@ export const size = {
   /** The smallest tappable row (links, list rows); sheet rows are a little taller. */
   row: 44,
   sheetRow: 52,
+  /** The small inline chip (grams presets in the expanded item editor). */
+  chipSm: 32,
   tabBar: 56,
   /**
    * Diary columns: the time ("10:30 am" is eight mono-14 glyphs at 8.4pt, so 68, not 64),
@@ -106,6 +109,8 @@ export const type = {
   note: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 22 },
   label: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 },
   mono: { fontFamily: fonts.mono, fontSize: 14, lineHeight: 20 },
+  /** The one link face: every LinkLabel (dock, bar, "change", portions, quick adds) is mono 13. */
+  link: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 18 },
   /** Big quiet numbers (today's kcal, weekly average). Serif, not mono, so it reads as prose; the same weight as `display` so the number never looks lighter than its title. */
   figure: { fontFamily: fonts.serifMedium, fontSize: 44, lineHeight: 48 },
   /** Small serif caption under a figure. */

@@ -15,7 +15,7 @@ import {
   localDayOf,
 } from '@/features/food/domain/day';
 import { draftFromRow, newLocalId } from '@/features/food/domain/nutrition';
-import { mealKcal, mealTitle } from '@/features/food/domain/summary';
+import { mealKcal, mealTitle, mealTitleShort } from '@/features/food/domain/summary';
 import type { DraftItem, Meal } from '@/features/food/domain/types';
 import { useFood } from '@/features/food/store';
 import { useToday } from '@/hooks/useToday';
@@ -60,13 +60,18 @@ export default function Relog() {
   const undoLog = useUndoLog();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [loggedAny, setLoggedAny] = useState(false);
+  // What this visit logged and didn't take back; the bar says "done" only while it holds something.
+  const [loggedIds, setLoggedIds] = useState<string[]>([]);
+  const loggedAny = loggedIds.length > 0;
 
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
 
   const recent = useMemo(() => recentMeals(meals, today), [meals, today]);
+  // The thumb column is reserved per list: when any recent has a photo, both lists keep
+  // the slot so the kcal column is one vertical page-wide; when none does, neither.
+  const hasPhotos = recent.some((m) => m.photo_paths.length > 0);
 
   const logAgain = async (sourceId: string, name: string, items: DraftItem[]) => {
     if (busyId) return;
@@ -75,13 +80,20 @@ export default function Relog() {
     try {
       const mealId = await relog(items, guessMealType(new Date().toISOString(), TZ));
       done();
-      setLoggedAny(true);
+      setLoggedIds((ids) => [...ids, mealId]);
       undoLog.show({ mealId, name });
     } catch {
       setError('that didn’t save. nothing was logged, so try once more.');
     } finally {
       setBusyId(null);
     }
+  };
+
+  /** Undo forgets the meal it took back, so the "done" pill gives way to "cancel" again. */
+  const undo = async () => {
+    const id = undoLog.logged?.mealId;
+    const went = await undoLog.undo();
+    if (went && id) setLoggedIds((ids) => ids.filter((x) => x !== id));
   };
 
   const remove = async (savedId: string) => {
@@ -111,7 +123,7 @@ export default function Relog() {
               logged={undoLog.logged}
               undoing={undoLog.undoing}
               error={undoLog.error}
-              onUndo={undoLog.undo}
+              onUndo={() => void undo()}
             />
           }
           links={
@@ -151,6 +163,7 @@ export default function Relog() {
               key={s.id}
               name={s.name}
               kcal={s.items.reduce((sum, i) => sum + i.kcal, 0)}
+              thumb={hasPhotos ? null : undefined}
               busy={busyId === s.id}
               disabled={busy && busyId !== s.id}
               onPress={() =>
@@ -183,16 +196,16 @@ export default function Relog() {
         {recent.map((m) => (
           <RecentMealRow
             key={m.id}
-            title={mealTitle(m)}
+            title={mealTitleShort(m)}
             dayLabel={formatDayLabel(localDayOf(m.eaten_at, TZ), today)}
             kcal={mealKcal(m)}
-            thumb={m.photo_paths[0] ?? null}
+            thumb={hasPhotos ? (m.photo_paths[0] ?? null) : undefined}
             busy={busyId === m.id}
             disabled={busy && busyId !== m.id}
             onPress={() =>
               logAgain(
                 m.id,
-                mealTitle(m),
+                mealTitleShort(m),
                 m.items.map((row) => ({ ...draftFromRow(row), local_id: newLocalId() })),
               )
             }

@@ -7,6 +7,30 @@ import { EMPTY_MACROS } from './types';
 
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 
+/**
+ * The journal speaks in lowercase, so an item name drops its capital: "Grilled chicken" →
+ * "grilled chicken". A name with a capital *after* its first letter is a brand or a proper
+ * noun ("Pret Chicken & Avocado Sandwich", "McVitie's") and keeps its case as typed.
+ */
+export const lowerFirst = (name: string): string =>
+  /[A-Z]/.test(name.slice(1)) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+
+/**
+ * Split a trailing parenthetical off a name: "Olive oil (hidden)" → { name: "olive oil",
+ * aside: "hidden" }. The name is lowercased with `lowerFirst`; the aside is kept for the
+ * portion line, where a hedge like "hidden" or "estimated" belongs.
+ */
+export const splitAside = (raw: string): { name: string; aside: string | null } => {
+  const m = /^(.*?)\s*\(([^()]*)\)\s*$/.exec(raw.trim());
+  const name = lowerFirst((m ? m[1] : raw).trim());
+  const aside = m ? m[2].trim() : '';
+  return { name, aside: aside.length > 0 ? aside : null };
+};
+
+/** "2 large eggs" + "hidden" → "2 large eggs, hidden"; either side may be missing. */
+const joinPortion = (portion: string | null, aside: string | null): string | null =>
+  portion && aside ? `${portion}, ${aside}` : portion || aside || null;
+
 const roundMacros = (m: Macros): Macros => ({
   kcal: Math.round(m.kcal),
   protein_g: round1(m.protein_g),
@@ -122,7 +146,7 @@ export const oilQuickAdd = (kind: 'oil' | 'butter', amount: 'tsp' | 'tbsp'): Dra
   const macros: Macros = { kcal: q.kcal, protein_g: 0, carbs_g: 0, fat_g: q.fat_g };
   return {
     local_id: newLocalId(),
-    name: q.name,
+    name: lowerFirst(q.name),
     portion_desc: `1 ${amount}`,
     grams: q.grams,
     ...macros,
@@ -135,13 +159,18 @@ export const oilQuickAdd = (kind: 'oil' | 'butter', amount: 'tsp' | 'tbsp'): Dra
   };
 };
 
-/** Turn an AI estimate into an editable draft, keeping the untouched original as the base. */
+/**
+ * Turn an AI estimate into an editable draft, keeping the untouched original as the base.
+ * The name is written in the journal's case ("Grilled chicken thigh" → "grilled chicken
+ * thigh") and a parenthetical like "(hidden)" moves into the portion line.
+ */
 export const aiItemToDraft = (ai: AiItem, position: number): DraftItem => {
   const macros = roundMacros(ai);
+  const { name, aside } = splitAside(ai.name);
   return {
     local_id: `${newLocalId()}-${position}`,
-    name: ai.name,
-    portion_desc: ai.portion_desc,
+    name,
+    portion_desc: joinPortion(ai.portion_desc, aside),
     grams: ai.grams,
     ...macros,
     confidence: ai.confidence,
@@ -178,7 +207,7 @@ export const draftFromRow = (row: MealItemRow): DraftItem => {
   };
 };
 
-/** A blank manual item for the "add something" row. */
+/** A manual item (the "add something" row, a barcode product), named in the journal's case. */
 export const manualItem = (
   name: string,
   macros: Macros,
@@ -186,7 +215,7 @@ export const manualItem = (
   opts: { item_source?: ItemSource; barcode?: string | null; confidence?: Confidence } = {},
 ): DraftItem => ({
   local_id: newLocalId(),
-  name,
+  name: lowerFirst(name.trim()),
   portion_desc: null,
   grams,
   ...roundMacros(macros),

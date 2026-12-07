@@ -86,7 +86,10 @@ describe('food store', () => {
     const gone = meal('gone'); // confirmed locally but not in the server window any more
     useFood.setState({ meals: [stale, inFlight, gone] });
     mockDb.fetchGoals.mockResolvedValue(null);
-    mockDb.fetchMeals.mockResolvedValue([meal('m1'), meal('m2', 'confirmed', '2026-12-02T12:00:00Z')]);
+    mockDb.fetchMeals.mockResolvedValue([
+      meal('m1'),
+      meal('m2', 'confirmed', '2026-12-02T12:00:00Z'),
+    ]);
     mockDb.fetchSavedMeals.mockResolvedValue([]);
     await useFood.getState().load();
     const meals = useFood.getState().meals;
@@ -99,7 +102,7 @@ describe('food store', () => {
     mockDb.fetchMeals.mockResolvedValue([]);
     mockDb.fetchSavedMeals.mockResolvedValue([]);
     await useFood.getState().load();
-    expect(useFood.getState().error).toBe('Couldn’t load your targets');
+    expect(useFood.getState().error).toBe('couldn’t load your targets.');
     expect(useFood.getState().loaded).toBe(true);
   });
 
@@ -227,17 +230,15 @@ describe('food store', () => {
   });
 
   it('lookupBarcode calls Open Food Facts with the agreed fields and user agent', async () => {
-    const fetchMock = jest
-      .fn<typeof fetch>()
-      .mockResolvedValue(
-        new Response(
-          JSON.stringify({
-            status: 1,
-            product: { product_name: 'Oats', nutriments: { 'energy-kcal_100g': 380 } },
-          }),
-          { status: 200 },
-        ),
-      );
+    const fetchMock = jest.fn<typeof fetch>().mockResolvedValue(
+      new Response(
+        JSON.stringify({
+          status: 1,
+          product: { product_name: 'Oats', nutriments: { 'energy-kcal_100g': 380 } },
+        }),
+        { status: 200 },
+      ),
+    );
     const realFetch = globalThis.fetch;
     globalThis.fetch = fetchMock as unknown as typeof fetch;
     try {

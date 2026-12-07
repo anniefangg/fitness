@@ -2,7 +2,7 @@
  * Day and week rollups over confirmed meals. Pure; drafts never count.
  */
 import { dayRange, localDayOf } from './day';
-import { sumMacros } from './nutrition';
+import { lowerFirst, splitAside, sumMacros } from './nutrition';
 import type { AiItem, DaySummary, Macros, Meal, MealItemRow, WeekSummary } from './types';
 import { EMPTY_MACROS } from './types';
 
@@ -10,24 +10,33 @@ export const mealMacros = (meal: Pick<Meal, 'items'>): Macros => sumMacros(meal.
 
 export const mealKcal = (meal: Pick<Meal, 'items'>): number => mealMacros(meal).kcal;
 
-/** "Eggs, sourdough + 1 more": the first two item names, then a count. */
-/**
- * The journal speaks in lowercase, so an item name drops its capital: "Grilled chicken" →
- * "grilled chicken". A name with a capital *after* its first letter is a brand or a proper
- * noun ("Pret Chicken & Avocado Sandwich", "McVitie's") and keeps its case as typed.
- */
-const lowerFirst = (name: string): string =>
-  /[A-Z]/.test(name.slice(1)) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+export { lowerFirst } from './nutrition';
 
-export const mealTitle = (meal: Pick<Meal, 'items' | 'note'>): string => {
-  const names = [...meal.items]
+/** Item names in position order, in the journal's case, blanks dropped. */
+const itemNames = (meal: Pick<Meal, 'items'>): string[] =>
+  [...meal.items]
     .sort((a, b) => a.position - b.position)
     .map((i) => lowerFirst(i.name.trim()))
     .filter((n) => n.length > 0);
+
+/** "eggs, sourdough + 1 more": the first two item names, then a count. The editor's title. */
+export const mealTitle = (meal: Pick<Meal, 'items' | 'note'>): string => {
+  const names = itemNames(meal);
   if (names.length === 0) return meal.note?.trim() || 'meal';
   const [first, second, ...rest] = names;
   const lead = second ? `${first}, ${second}` : first;
   return rest.length > 0 ? `${lead} + ${rest.length} more` : lead;
+};
+
+/**
+ * "porridge oats + 1 more": the first item name, then a count. The diary form, for rows
+ * whose title column is narrow (Today, a past day, re-log); two lines at most.
+ */
+export const mealTitleShort = (meal: Pick<Meal, 'items' | 'note'>): string => {
+  const names = itemNames(meal);
+  if (names.length === 0) return meal.note?.trim() || 'meal';
+  const [first, ...rest] = names;
+  return rest.length > 0 ? `${first} + ${rest.length} more` : first;
 };
 
 const emptyDay = (day: string): DaySummary => ({ ...EMPTY_MACROS, day, meal_count: 0 });
@@ -80,6 +89,10 @@ export const weekSummary = (meals: readonly Meal[], endDay: string, tz: string):
   return { days, average, loggedDays: logged.length, split: macroSplit(average) };
 };
 
+/** Names match when they differ only in case or a parenthetical the draft moved to the portion line. */
+const sameName = (a: string, b: string): boolean =>
+  splitAside(a).name.toLowerCase() === splitAside(b).name.toLowerCase();
+
 export type CorrectionStats = {
   /** Share (0..1) of AI items whose kcal or name the user changed. */
   editedShare: number;
@@ -114,7 +127,7 @@ export const correctionStats = (
   for (const { item, orig } of ai) {
     const diff = Math.abs(item.kcal - orig.kcal);
     absSum += diff;
-    if (diff >= 1 || item.name.trim().toLowerCase() !== orig.name.trim().toLowerCase()) edited += 1;
+    if (diff >= 1 || sameName(item.name, orig.name) === false) edited += 1;
   }
   return {
     editedShare: edited / ai.length,

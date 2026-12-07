@@ -5,7 +5,7 @@
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking } from 'react-native';
 
 import { Button, EntryBar, LinkLabel, Screen, Text } from '@/components';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
@@ -16,7 +16,6 @@ import { useArmed } from '@/features/food/components/log/useArmed';
 import { aiItemToDraft } from '@/features/food/domain/nutrition';
 import { prepareForUpload } from '@/features/food/photo';
 import { useFood } from '@/features/food/store';
-import { useTheme } from '@/theme';
 
 type Mode = 'camera' | 'library';
 type Step =
@@ -34,7 +33,6 @@ const earliest = (photos: Prepared[]) =>
     .sort()[0] ?? null;
 
 export default function LogPhoto() {
-  const t = useTheme();
   const params = useLocalSearchParams<{ mode?: string; hint?: string; barcode?: string }>();
   const mode: Mode = params.mode === 'library' ? 'library' : 'camera';
   const hint = params.hint === 'label' ? LABEL_HINT : undefined;
@@ -140,11 +138,7 @@ export default function LogPhoto() {
   };
 
   if (step.kind === 'working') {
-    return (
-      <Screen>
-        <AnalyzingState uri={step.uri} phase={step.phase} onCancel={() => void discard()} />
-      </Screen>
-    );
+    return <AnalyzingState uri={step.uri} phase={step.phase} onCancel={() => void discard()} />;
   }
 
   if (step.kind === 'denied') {
@@ -153,21 +147,24 @@ export default function LogPhoto() {
         title="the camera is off"
         bar={
           <EntryBar
-            line={
-              <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
-                <LinkLabel label="open settings" onPress={() => void Linking.openSettings()} />
-              </View>
-            }
-            links={<LinkLabel label="not now" onPress={() => router.back()} />}
+            links={<LinkLabel label="cancel" onPress={() => router.back()} />}
             primary={
               <Button size="pill" label="choose from library" onPress={() => start('library')} />
             }
           />
         }
       >
+        {/* The settings door lives in the sentence; the bar is "cancel" + the library pill. */}
         <Text variant="body" tone="soft">
-          taking a photo needs the camera. you can turn it on in settings, or pick a photo you
-          already have.
+          taking a photo needs the camera. you can turn it on in{' '}
+          <Text
+            accessibilityRole="link"
+            accessibilityLabel="open settings"
+            onPress={() => void Linking.openSettings()}
+          >
+            settings
+          </Text>
+          , or pick a photo you already have.
         </Text>
       </EntryPage>
     );
@@ -179,20 +176,10 @@ export default function LogPhoto() {
         title="couldn’t read that one"
         bar={
           <EntryBar
-            // "discard · describe it" beside the pill overruns 375pt: "describe it" takes the line.
-            line={
-              <View style={[styles.lineLink, { marginLeft: -t.space.xs }]}>
-                <LinkLabel
-                  label="describe it"
-                  onPress={() =>
-                    router.replace(step.mealId ? `/food/text?mealId=${step.mealId}` : '/food/text')
-                  }
-                />
-              </View>
-            }
+            line={discardLink.armed ? 'tap again to let it go' : ' '}
             links={
               <LinkLabel
-                label={discardLink.armed ? 'tap again to discard' : 'discard'}
+                label="let it go"
                 tone={discardLink.armed ? 'ink' : 'soft'}
                 onPress={() => discardLink.press(() => void discard())}
               />
@@ -201,8 +188,19 @@ export default function LogPhoto() {
           />
         }
       >
+        {/* The second path lives in the sentence, so the bar stays "let it go" + "try again". */}
         <Text variant="body" tone="soft">
-          try again, or describe it in words? the photo stays until you decide.
+          try again, or{' '}
+          <Text
+            accessibilityRole="link"
+            accessibilityLabel="describe it"
+            onPress={() =>
+              router.replace(step.mealId ? `/food/text?mealId=${step.mealId}` : '/food/text')
+            }
+          >
+            describe it
+          </Text>{' '}
+          in words? the photo stays until you decide.
         </Text>
       </EntryPage>
     );
@@ -211,7 +209,3 @@ export default function LogPhoto() {
   // Picking: the system sheet is up; keep the page blank paper behind it.
   return <Screen>{null}</Screen>;
 }
-
-const styles = StyleSheet.create({
-  lineLink: { alignSelf: 'flex-start' },
-});

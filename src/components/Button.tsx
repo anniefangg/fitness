@@ -1,6 +1,6 @@
 import { Pressable, type PressableProps, StyleSheet } from 'react-native';
 
-import { useTheme } from '@/theme';
+import { size, useTheme } from '@/theme';
 
 import { Breathing } from './Breathing';
 import { Text } from './Text';
@@ -80,5 +80,5 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderWidth: STROKE,
   },
-  block: { minHeight: 44 },
+  block: { minHeight: size.row },
 });

@@ -56,7 +56,7 @@ export function Dock({ links, primary }: DockProps) {
         },
       ]}
     >
-      <View style={[styles.links, { marginLeft: -t.space.xs }]}>{links ?? null}</View>
+      <View style={styles.links}>{links ?? null}</View>
       {primary ?? null}
     </View>
   );
@@ -107,7 +107,7 @@ export function LogButton() {
               marginBottom: t.space.sm,
             }}
           />
-          <Text variant="label" tone="faint" style={{ marginBottom: t.space.xs }}>
+          <Text variant="label" tone="soft" style={{ marginBottom: t.space.xs }}>
             write it down
           </Text>
           {ROWS.map((row, i) => (

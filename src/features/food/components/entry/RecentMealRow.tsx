@@ -4,8 +4,11 @@ type Props = {
   title: string;
   dayLabel: string;
   kcal: number;
-  /** The meal's first photo path; null for a text meal (the slot stays, empty). */
-  thumb: string | null;
+  /**
+   * The meal's first photo path; null for a text meal in a list that has photos (the slot
+   * stays, empty); undefined when no recent has one, so the list reserves no column.
+   */
+  thumb?: string | null;
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;

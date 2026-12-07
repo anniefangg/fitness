@@ -21,6 +21,7 @@ import type {
   SavedMeal,
 } from './domain/types';
 import { DEFAULT_GOALS } from './domain/types';
+import { softError } from './format';
 
 /** Demo mode swaps Supabase for the seeded in-memory module; both share db.ts's shape. */
 const db: typeof real = isDemo ? fake : real;
@@ -163,7 +164,7 @@ export const useFood = create<FoodState>((set, get) => ({
         error: null,
       });
     } catch (e) {
-      set({ error: message(e, 'Couldn’t load your food log'), loaded: true });
+      set({ error: softError(message(e, 'Couldn’t load your food log')), loaded: true });
       return;
     }
     // Best effort: the timezone only helps server-side reports.
