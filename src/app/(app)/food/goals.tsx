@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -21,7 +21,9 @@ const FIELDS: { key: keyof Macros; label: string; unit: 'kcal' | 'g' }[] = [
   { key: 'fat_g', label: 'fat', unit: 'g' },
 ];
 
-const toText = (g: Macros): Record<keyof Macros, string> => ({
+type Fields = Record<keyof Macros, string>;
+
+const toText = (g: Macros): Fields => ({
   kcal: String(Math.round(g.kcal)),
   protein_g: String(Math.round(g.protein_g)),
   carbs_g: String(Math.round(g.carbs_g)),
@@ -33,22 +35,35 @@ const leave = () => {
   else router.replace('/food');
 };
 
-/** The targets. A flow screen: no eyebrow (targets aren't for a day), one EntryBar: cancel · save. */
+/**
+ * The targets. A flow screen: no eyebrow (targets aren't for a day), one EntryBar:
+ * cancel · save. The fields breathe, disabled, until the store has the real targets (a
+ * cold open would otherwise save the defaults over them); "save" is quiet until dirty.
+ */
 export default function FoodGoals() {
   const t = useTheme();
-  const { goals, setGoals } = useFood();
-  const [text, setText] = useState(() => toText(goals));
+  const { goals, setGoals, loaded, load } = useFood();
+  // What the user has typed; null until the first edit, so the fields show the loaded targets.
+  const [edits, setEdits] = useState<Fields | null>(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!loaded) load().catch(() => {});
+  }, [loaded, load]);
+
+  const text = edits ?? toText(goals);
   const parsed: Macros = {
     kcal: Number(text.kcal) || 0,
     protein_g: Number(text.protein_g) || 0,
     carbs_g: Number(text.carbs_g) || 0,
     fat_g: Number(text.fat_g) || 0,
   };
-  const changed = FIELDS.some((f) => parsed[f.key] !== Math.round(goals[f.key]));
+  const changed = loaded && FIELDS.some((f) => parsed[f.key] !== Math.round(goals[f.key]));
   const valid = parsed.kcal > 0;
+
+  const edit = (key: keyof Macros, v: string) =>
+    setEdits((prev) => ({ ...(prev ?? toText(goals)), [key]: v }));
 
   const save = async () => {
     setBusy(true);
@@ -88,7 +103,8 @@ export default function FoodGoals() {
                 label={f.label}
                 unit={f.unit}
                 value={text[f.key]}
-                onChange={(v) => setText((prev) => ({ ...prev, [f.key]: v }))}
+                disabled={!loaded}
+                onChange={(v) => edit(f.key, v)}
               />
             ))}
           </View>
@@ -114,8 +130,9 @@ export default function FoodGoals() {
             <Button
               label="save"
               size="pill"
+              kind={changed ? 'primary' : 'quiet'}
               busy={busy}
-              disabled={!changed || !valid}
+              disabled={!loaded || !changed || !valid}
               onPress={save}
             />
           }

@@ -23,11 +23,15 @@ export default function DescribeMeal() {
   const [error, setError] = useState<string | null>(null);
   // The draft this page made, kept across a failed analysis so "try again" reuses it.
   const ownDraft = useRef<string | null>(null);
+  // False once the page has gone, so an analysis that resolves after a swipe back
+  // doesn't hand on a draft the cleanup below has already let go.
+  const mounted = useRef(true);
 
   // Leaving any other way (swipe back, hardware back) lets the page's own draft go too,
   // so Today never shows a "still open" line for words that were never written.
   useEffect(
     () => () => {
+      mounted.current = false;
       const id = ownDraft.current;
       ownDraft.current = null;
       if (id)
@@ -58,6 +62,8 @@ export default function DescribeMeal() {
         analyze({ meal_id: mealId, text: trimmed }),
         Promise.all(photoPaths.map((p) => photoUrl(p).catch(() => null))),
       ]);
+      // The page was left mid-analysis: its draft is already gone, so there is nothing to open.
+      if (!mounted.current) return;
       putAnalysis(mealId, {
         items: result.items.map((ai, i) => aiItemToDraft(ai, i)),
         meal_type_guess: result.meal_type_guess,
@@ -76,7 +82,7 @@ export default function DescribeMeal() {
           : 'that didn’t go through. nothing was saved, so try once more when you’re ready.',
       );
     } finally {
-      setBusy(false);
+      if (mounted.current) setBusy(false);
     }
   };
 
@@ -127,10 +133,11 @@ export default function DescribeMeal() {
       }
     >
       {/*
-       * The page is the field: raised paper from under the title to the bar, no stroke,
-       * and the placeholder in the note face so the prompt reads as a pencilled example.
-       * A TextInput has one font for placeholder and text, so the italic is swapped in
-       * only while the field is empty.
+       * The page is the field: no card, no stroke, no radius, no inset. The cursor sits on
+       * the paper itself, under the title and on its left edge, from there to the bar; the
+       * placeholder is in the note face so the prompt reads as a pencilled example. A
+       * TextInput has one font for placeholder and text, so the italic is swapped in only
+       * while the field is empty.
        */}
       <Breathing active={busy} style={styles.fill}>
         <TextField
@@ -144,7 +151,6 @@ export default function DescribeMeal() {
           style={[
             styles.fill,
             styles.field,
-            { borderWidth: 0, borderRadius: t.radius.md, padding: t.space.md },
             text.length === 0 ? { fontFamily: t.type.note.fontFamily } : null,
           ]}
         />
@@ -155,6 +161,14 @@ export default function DescribeMeal() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  field: { textAlignVertical: 'top' },
+  field: {
+    textAlignVertical: 'top',
+    backgroundColor: 'transparent',
+    borderWidth: 0,
+    borderRadius: 0,
+    padding: 0,
+    paddingHorizontal: 0,
+    paddingVertical: 0,
+  },
   off: { opacity: 0.4 },
 });

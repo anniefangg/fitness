@@ -7,13 +7,21 @@ import { EMPTY_MACROS } from './types';
 
 export const round1 = (n: number) => Math.round(n * 10) / 10;
 
+/** A word that is written with its own capitals: "McVitie's", "M&S", "iPhone". */
+const brandWord = (word: string) => /[A-Z]/.test(word.slice(1));
+
 /**
  * The journal speaks in lowercase, so an item name drops its capital: "Grilled chicken" →
- * "grilled chicken". A name with a capital *after* its first letter is a brand or a proper
- * noun ("Pret Chicken & Avocado Sandwich", "McVitie's") and keeps its case as typed.
+ * "grilled chicken". A name with a capital *after* its first letter carries a brand, and
+ * only the brand is protected: the leading token keeps its case and the rest is written
+ * as a person would ("Pret Chicken & Avocado Sandwich" → "Pret chicken & avocado
+ * sandwich"); a later word with its own internal capital ("McVitie's") also keeps it.
  */
-export const lowerFirst = (name: string): string =>
-  /[A-Z]/.test(name.slice(1)) ? name : name.charAt(0).toLowerCase() + name.slice(1);
+export const lowerFirst = (name: string): string => {
+  if (!/[A-Z]/.test(name.slice(1))) return name.charAt(0).toLowerCase() + name.slice(1);
+  const [lead, ...rest] = name.split(' ');
+  return [lead, ...rest.map((w) => (brandWord(w) ? w : w.toLowerCase()))].join(' ');
+};
 
 /**
  * Split a trailing parenthetical off a name: "Olive oil (hidden)" → { name: "olive oil",

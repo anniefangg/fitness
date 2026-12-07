@@ -20,8 +20,8 @@ export const palettes = {
     danger: '#A5523F',
     /** Macro hues: warm, never red. Protein = clay, carbs = wheat, fat = olive. */
     macro: { protein: '#B07A5A', carbs: '#C9A24E', fat: '#8F9B5E' },
-    /** Chart ink for the target line and bars on paper. */
-    chart: { bar: '#D9D0C1', barLogged: '#B5A98F', target: '#2B2823' },
+    /** Chart ink for the target line and bars on paper. A logged bar is `inkFaint` (3.1:1), so the strokes read on paper. */
+    chart: { bar: '#D9D0C1', barLogged: '#8F877A', target: '#2B2823' },
     area: {
       body: '#5F7A4E',
       money: '#B8873A',
@@ -66,8 +66,9 @@ export const radius = { sm: 6, md: 12, lg: 20, photo: 14, pill: 999 } as const;
 
 /**
  * Control and tile sizes, defined once. `thumb` is the diary thumbnail and the
- * slot reserved beside every row of a list that has a photo; `pill` is the one primary in a bottom bar;
- * `compactPill` is the day page's "+ log a meal"; `fieldMinH` the describe-it field.
+ * slot reserved beside every row of a list that has a photo; `pill` is the one primary
+ * everywhere (a bottom bar, the day page's "+ log a meal"): one height, 52;
+ * `fieldMinH` the describe-it field.
  */
 export const size = {
   thumb: 44,
@@ -75,7 +76,6 @@ export const size = {
   photoStripH: 120,
   pillH: 52,
   pillMinW: 160,
-  compactPillH: 48,
   fieldMinH: 200,
   /** The smallest tappable row (links, list rows); sheet rows are a little taller. */
   row: 44,
@@ -84,14 +84,14 @@ export const size = {
   chipSm: 32,
   tabBar: 56,
   /**
-   * Diary columns: the time ("10:30 am" is eight mono-14 glyphs at 8.4pt, so 68, not 64),
-   * a right-aligned kcal, and the targets' label column.
+   * Diary columns: a right-aligned kcal (the time is the row's caption, not a column)
+   * and the targets' label column.
    */
-  timeColumn: 68,
   kcalColumn: 48,
   labelColumn: 88,
-  /** Week chart bar width: a stroke, not a slab. */
+  /** Week chart: bar width (a stroke, not a slab) and the height of the strokes' field. */
   chartBar: 12,
+  chartH: 160,
 } as const;
 
 export const fonts = {

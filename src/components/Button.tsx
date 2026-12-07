@@ -11,10 +11,10 @@ type Props = Omit<PressableProps, 'children'> & {
   busy?: boolean;
   /**
    * `block` fills its row (the garden's buttons). `pill` hugs its label with 32pt of
-   * padding, at least 160 wide and 52 tall: the one primary action in a flow's bottom bar.
-   * `compact` is the same pill at 48 tall, for the day page's "+ log a meal".
+   * padding, at least 160 wide and 52 tall: the one primary action, in a flow's bottom
+   * bar and on the day page's dock alike (one pill, one height).
    */
-  size?: 'block' | 'pill' | 'compact';
+  size?: 'block' | 'pill';
 };
 
 /** Interactive outlines are drawn at one stroke; row dividers use `Rule` instead. */
@@ -51,9 +51,7 @@ export function Button({
         styles.base,
         size === 'block'
           ? styles.block
-          : size === 'pill'
-            ? { height: t.size.pillH, minWidth: t.size.pillMinW, alignSelf: 'flex-start' }
-            : { height: t.size.compactPillH, minWidth: t.size.pillMinW, alignSelf: 'flex-start' },
+          : { height: t.size.pillH, minWidth: t.size.pillMinW, alignSelf: 'flex-start' },
         {
           borderRadius: t.radius.pill,
           paddingHorizontal: size === 'block' ? t.space.lg : t.space.xl,

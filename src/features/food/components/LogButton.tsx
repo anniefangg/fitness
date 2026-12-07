@@ -26,12 +26,12 @@ const ROWS: Row[] = [
 /** How far the dock sits above the tab bar. */
 export const DOCK_LIFT = space.md;
 /** The dock's height: the page leaves this much room at the foot of its scroll. */
-export const DOCK_HEIGHT = size.compactPillH + DOCK_LIFT;
+export const DOCK_HEIGHT = size.pillH + DOCK_LIFT;
 
 type DockProps = {
   /** The page's quiet navigation, a `<LinkRow>` ("week · targets", "today · week"). */
   links?: ReactNode;
-  /** Today's one primary: the compact "+ log a meal" pill. Past days and the week have none. */
+  /** Today's one primary: the "+ log a meal" pill. Past days and the week have none. */
   primary?: ReactNode;
 };
 
@@ -63,8 +63,8 @@ export function Dock({ links, primary }: DockProps) {
 }
 
 /**
- * Today's one primary action: a compact pill that lifts a small sheet with the five
- * ways to write a meal down.
+ * Today's one primary action: the pill (the same 52pt pill as every bottom bar's) that
+ * lifts a small sheet with the five ways to write a meal down.
  */
 export function LogButton() {
   const t = useTheme();
@@ -78,7 +78,7 @@ export function LogButton() {
 
   return (
     <>
-      <Button label="+ log a meal" size="compact" onPress={() => setOpen(true)} />
+      <Button label="+ log a meal" size="pill" onPress={() => setOpen(true)} />
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
         <Pressable

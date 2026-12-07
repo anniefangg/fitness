@@ -6,7 +6,8 @@ import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { LinkLabel, LinkRow, Screen, Text, TextField } from '@/components';
+import { Button, EntryBar, LinkLabel, LinkRow, Text, TextField } from '@/components';
+import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { EditorSkeleton } from '@/features/food/components/log/EditorSkeleton';
 import { MealEditor } from '@/features/food/components/log/MealEditor';
 import { useArmed } from '@/features/food/components/log/useArmed';
@@ -55,13 +56,20 @@ export default function MealDetail() {
   }, [paths, photoUrl]);
 
   if (!id || (loaded && !meal)) {
+    // The one end state that used to carry its link at the top; now an entry page with a bar.
     return (
-      <Screen>
-        <Text variant="note" tone="soft">
-          this meal isn’t in your journal.
-        </Text>
-        <LinkLabel label="today" onPress={() => router.replace('/food')} />
-      </Screen>
+      <EntryPage
+        title="this meal isn’t in your journal"
+        bar={
+          <EntryBar
+            primary={
+              <Button size="pill" label="today" onPress={() => router.dismissTo('/food')} />
+            }
+          />
+        }
+      >
+        {null}
+      </EntryPage>
     );
   }
 

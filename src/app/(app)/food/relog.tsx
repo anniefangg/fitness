@@ -3,7 +3,7 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Button, EntryBar, LinkLabel, Text } from '@/components';
+import { Breathing, Button, EntryBar, LinkLabel, Rule, Text } from '@/components';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { FavouriteRow } from '@/features/food/components/entry/FavouriteRow';
 import { RecentMealRow } from '@/features/food/components/entry/RecentMealRow';
@@ -149,7 +149,15 @@ export default function Relog() {
           <Text variant="label" tone="soft">
             favourites
           </Text>
-          <Text variant="caption" tone="soft">
+          {/* The unit sits over the kcal column, not over the thumb slot when one is reserved. */}
+          <Text
+            variant="caption"
+            tone="soft"
+            style={[
+              styles.kcalCaption,
+              { width: t.size.kcalColumn + (hasPhotos ? t.size.thumb + t.space.md : 0) },
+            ]}
+          >
             kcal
           </Text>
         </View>
@@ -158,29 +166,33 @@ export default function Relog() {
             nothing saved yet. any meal can be kept as a favourite from its page.
           </Text>
         ) : (
-          saved.map((s) => (
-            <FavouriteRow
-              key={s.id}
-              name={s.name}
-              kcal={s.items.reduce((sum, i) => sum + i.kcal, 0)}
-              thumb={hasPhotos ? null : undefined}
-              busy={busyId === s.id}
-              disabled={busy && busyId !== s.id}
-              onPress={() =>
-                logAgain(
-                  s.id,
-                  s.name,
-                  s.items.map((i) => ({
-                    ...i,
-                    local_id: newLocalId(),
-                    scale: 1,
-                    ai_original: null,
-                  })),
-                )
-              }
-              onRemove={() => remove(s.id)}
-            />
-          ))
+          <View>
+            {saved.map((s, idx) => (
+              <View key={s.id}>
+                {idx > 0 ? <Rule /> : null}
+                <FavouriteRow
+                  name={s.name}
+                  kcal={s.items.reduce((sum, i) => sum + i.kcal, 0)}
+                  thumb={hasPhotos ? null : 'none'}
+                  busy={busyId === s.id}
+                  disabled={busy && busyId !== s.id}
+                  onPress={() =>
+                    logAgain(
+                      s.id,
+                      s.name,
+                      s.items.map((i) => ({
+                        ...i,
+                        local_id: newLocalId(),
+                        scale: 1,
+                        ai_original: null,
+                      })),
+                    )
+                  }
+                  onRemove={() => remove(s.id)}
+                />
+              </View>
+            ))}
+          </View>
         )}
       </View>
 
@@ -188,29 +200,35 @@ export default function Relog() {
         <Text variant="label" tone="soft">
           recent
         </Text>
-        {loaded && recent.length === 0 ? (
+        {!loaded ? (
+          <LoadingRows />
+        ) : recent.length === 0 ? (
           <Text variant="note" tone="soft">
             the first meal you log will show up here.
           </Text>
         ) : null}
-        {recent.map((m) => (
-          <RecentMealRow
-            key={m.id}
-            title={mealTitleShort(m)}
-            dayLabel={formatDayLabel(localDayOf(m.eaten_at, TZ), today)}
-            kcal={mealKcal(m)}
-            thumb={hasPhotos ? (m.photo_paths[0] ?? null) : undefined}
-            busy={busyId === m.id}
-            disabled={busy && busyId !== m.id}
-            onPress={() =>
-              logAgain(
-                m.id,
-                mealTitleShort(m),
-                m.items.map((row) => ({ ...draftFromRow(row), local_id: newLocalId() })),
-              )
-            }
-          />
-        ))}
+        <View>
+          {recent.map((m, i) => (
+            <View key={m.id}>
+              {i > 0 ? <Rule /> : null}
+              <RecentMealRow
+                title={mealTitleShort(m)}
+                dayLabel={formatDayLabel(localDayOf(m.eaten_at, TZ), today)}
+                kcal={mealKcal(m)}
+                thumb={hasPhotos ? (m.photo_paths[0] ?? null) : 'none'}
+                busy={busyId === m.id}
+                disabled={busy && busyId !== m.id}
+                onPress={() =>
+                  logAgain(
+                    m.id,
+                    mealTitleShort(m),
+                    m.items.map((row) => ({ ...draftFromRow(row), local_id: newLocalId() })),
+                  )
+                }
+              />
+            </View>
+          ))}
+        </View>
       </View>
 
       {error ? (
@@ -222,7 +240,35 @@ export default function Relog() {
   );
 }
 
+/** Two faint diary lines breathing while the journal is fetched, in the row's own geometry. */
+function LoadingRows() {
+  const t = useTheme();
+  const block = (w: number | `${number}%`) => ({
+    width: w,
+    height: t.space.md,
+    borderRadius: t.radius.sm,
+    backgroundColor: t.color.paperSunken,
+  });
+  return (
+    <Breathing>
+      <View accessibilityLabel="fetching recent meals" style={{ gap: t.space.lg }}>
+        {[0, 1].map((i) => (
+          <View key={i} style={[styles.loadingRow, { gap: t.space.md }]}>
+            <View style={styles.fill}>
+              <View style={block(i === 0 ? '70%' : '55%')} />
+            </View>
+            <View style={block(t.space.xl)} />
+          </View>
+        ))}
+      </View>
+    </Breathing>
+  );
+}
+
 const styles = StyleSheet.create({
   sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  kcalCaption: { textAlign: 'right' },
+  loadingRow: { flexDirection: 'row', alignItems: 'center' },
+  fill: { flex: 1 },
   off: { opacity: 0.4 },
 });

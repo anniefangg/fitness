@@ -6,7 +6,7 @@ import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
 
-import { Button, EntryBar, LinkLabel, Screen, Text } from '@/components';
+import { Button, EntryBar, LinkLabel, Text } from '@/components';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { AnalyzingState } from '@/features/food/components/log/AnalyzingState';
 import {
@@ -86,13 +86,20 @@ export default function LogResults() {
   }, [needsReading, photos]);
 
   if (!mealId || (!analysis && loaded && !meal)) {
+    // The one end state that used to carry its link at the top; now an entry page with a bar.
     return (
-      <Screen>
-        <Text variant="note" tone="soft">
-          this meal isn’t in your journal.
-        </Text>
-        <LinkLabel label="today" onPress={() => router.replace('/food')} />
-      </Screen>
+      <EntryPage
+        title="this meal isn’t in your journal"
+        bar={
+          <EntryBar
+            primary={
+              <Button size="pill" label="today" onPress={() => router.dismissTo('/food')} />
+            }
+          />
+        }
+      >
+        {null}
+      </EntryPage>
     );
   }
 

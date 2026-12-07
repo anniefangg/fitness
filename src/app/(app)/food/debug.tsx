@@ -1,10 +1,10 @@
-import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LinkLabel, LinkRow, Rule, Text } from '@/components';
 import { Dock, DOCK_HEIGHT } from '@/features/food/components/LogButton';
+import { goToday } from '@/features/food/components/nav';
 import { TodayHeader } from '@/features/food/components/TodayHeader';
 import { correctionStats } from '@/features/food/domain/summary';
 import { fmtKcal, fmtLongDate } from '@/features/food/format';
@@ -74,7 +74,7 @@ export default function FoodDebug() {
       <Dock
         links={
           <LinkRow>
-            <LinkLabel label="today" onPress={() => router.back()} />
+            <LinkLabel label="today" onPress={goToday} />
           </LinkRow>
         }
       />

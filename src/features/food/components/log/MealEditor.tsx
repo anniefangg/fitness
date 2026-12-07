@@ -228,6 +228,7 @@ export function MealEditor(props: MealEditorProps) {
   // The caption line is always drawn (blank when there is nothing to say), so arming
   // never changes the bar's height and the pill never moves between the two taps.
   const caption = leave.armed ? armedNote : anyRough ? 'some of this is a guess' : ' ';
+  const canSave = !nothingNamed && (confirm || dirty);
 
   return (
     <View style={{ flex: 1, overflow: 'hidden', backgroundColor: t.color.paper }}>
@@ -337,9 +338,11 @@ export function MealEditor(props: MealEditorProps) {
               size="pill"
               label={confirm ? 'log it' : 'save'}
               // A disabled primary is an outlined pill with faint text, never a pale slab.
-              kind={nothingNamed ? 'quiet' : 'primary'}
+              // Confirm mode is always filled (there is always something to log); edit
+              // mode fills only once something has changed, the rule Targets' save follows.
+              kind={canSave ? 'primary' : 'quiet'}
               busy={saving}
-              disabled={nothingNamed}
+              disabled={!canSave}
               onPress={() => void save()}
             />
           }

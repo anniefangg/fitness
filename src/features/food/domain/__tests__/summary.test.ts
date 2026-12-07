@@ -98,13 +98,13 @@ describe('mealKcal and mealTitle', () => {
     expect(mealTitle(m)).toBe('first, second');
   });
 
-  it('lowercases the first letter but keeps brand names as typed', () => {
+  it('lowercases the first letter but keeps a leading brand token', () => {
     const m = meal('b', '2026-12-01T08:00:00Z', [
       item('b', 'Pret Chicken & Avocado Sandwich', 1),
       item('b', "McVitie's digestive", 1),
       item('b', 'Flat white', 1),
     ]);
-    expect(mealTitle(m)).toBe("Pret Chicken & Avocado Sandwich, McVitie's digestive + 1 more");
+    expect(mealTitle(m)).toBe("Pret chicken & avocado sandwich, McVitie's digestive + 1 more");
     expect(mealTitle(meal('c', '2026-12-01T08:00:00Z', [item('c', 'Flat white', 1)]))).toBe(
       'flat white',
     );
@@ -112,17 +112,18 @@ describe('mealKcal and mealTitle', () => {
 });
 
 describe('mealTitleShort', () => {
-  it('names the first item and counts the rest', () => {
-    expect(mealTitleShort(meals[0])).toBe('eggs + 2 more');
+  it('names the first item and counts the rest, the count held with non-breaking spaces', () => {
+    expect(mealTitleShort(meals[0])).toBe('eggs + 2 more');
     expect(mealTitleShort(meals[1])).toBe('crisps');
-    expect(
-      mealTitleShort(
-        meal('x', '2026-12-01T08:00:00Z', [item('x', 'Porridge oats', 1), item('x', 'Milk', 1)]),
-      ),
-    ).toBe('porridge oats + 1 more');
+    const short = mealTitleShort(
+      meal('x', '2026-12-01T08:00:00Z', [item('x', 'Porridge oats', 1), item('x', 'Milk', 1)]),
+    );
+    expect(short).toBe('porridge oats + 1 more');
+    // The only ordinary space is the one before "+", so "more" can never be orphaned.
+    expect(short.split(' ')).toEqual(['porridge', 'oats', '+ 1 more']);
   });
 
-  it('falls back to the note, then "meal", and keeps brand case', () => {
+  it('falls back to the note, then "meal", and keeps only the brand token', () => {
     expect(mealTitleShort(meal('y', '2026-12-01T08:00:00Z', []))).toBe('meal');
     expect(mealTitleShort({ ...meal('z', '2026-12-01T08:00:00Z', []), note: 'leftovers' })).toBe(
       'leftovers',
@@ -134,7 +135,7 @@ describe('mealTitleShort', () => {
           item('b', 'Pret Chicken & Avocado Sandwich', 1, { position: 1 }),
         ]),
       ),
-    ).toBe('Pret Chicken & Avocado Sandwich + 1 more');
+    ).toBe('Pret chicken & avocado sandwich + 1 more');
   });
 });
 

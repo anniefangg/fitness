@@ -201,10 +201,14 @@ describe('aiItemToDraft and draftFromRow', () => {
 });
 
 describe('lowerFirst and splitAside', () => {
-  it('drops the first capital but keeps brand case', () => {
+  it('drops the first capital and protects only a leading brand token', () => {
     expect(lowerFirst('Grilled chicken thigh')).toBe('grilled chicken thigh');
-    expect(lowerFirst('Pret Chicken & Avocado Sandwich')).toBe('Pret Chicken & Avocado Sandwich');
+    expect(lowerFirst('Pret Chicken & Avocado Sandwich')).toBe('Pret chicken & avocado sandwich');
     expect(lowerFirst("McVitie's")).toBe("McVitie's");
+    expect(lowerFirst("McVitie's Digestives")).toBe("McVitie's digestives");
+    expect(lowerFirst('M&S Chicken Salad')).toBe('M&S chicken salad');
+    expect(lowerFirst('Alpro Oat Drink')).toBe('Alpro oat drink');
+    expect(lowerFirst('Flat white')).toBe('flat white');
     expect(lowerFirst('')).toBe('');
   });
 
@@ -222,7 +226,7 @@ describe('lowerFirst and splitAside', () => {
     ).toBe('flat white');
     expect(
       manualItem('Alpro Oat Drink', { kcal: 46, protein_g: 0.3, carbs_g: 7, fat_g: 1.5 }, 100).name,
-    ).toBe('Alpro Oat Drink');
+    ).toBe('Alpro oat drink');
     const d = aiItemToDraft(ai, 0);
     expect(d.name).toBe('scrambled eggs');
     expect(d.portion_desc).toBe('2 large eggs');

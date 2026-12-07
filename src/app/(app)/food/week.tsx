@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Breathing, LinkLabel, LinkRow, Text } from '@/components';
 import { Dock, DOCK_HEIGHT } from '@/features/food/components/LogButton';
+import { goDay, goToday } from '@/features/food/components/nav';
 import { TodayHeader } from '@/features/food/components/TodayHeader';
 import { MacroSplit, WeekChart } from '@/features/food/components/WeekChart';
 import { deviceTimeZone } from '@/features/food/domain/day';
@@ -16,14 +17,10 @@ import { useTheme } from '@/theme';
 
 const TZ = deviceTimeZone();
 
-const goToday = () => {
-  if (router.canGoBack()) router.back();
-  else router.replace('/food');
-};
-
 /**
  * The week: a figure, seven strokes and the macro split. The chart is the navigation
- * (each column and day letter opens that day), so there is no list of days beneath it.
+ * (each column and day letter opens that day, with the day's kcal under its letter), so
+ * there is no list of days beneath it.
  */
 export default function FoodWeek() {
   const t = useTheme();
@@ -40,7 +37,7 @@ export default function FoodWeek() {
 
   const openDay = (day: string) => {
     if (day === today) goToday();
-    else router.push({ pathname: '/food/day/[day]', params: { day } });
+    else goDay(day);
   };
 
   return (

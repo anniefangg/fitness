@@ -3,18 +3,19 @@ import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Breathing, LinkLabel, LinkRow, Rule, Text } from '@/components';
+import { LinkLabel, LinkRow, Rule, Text } from '@/components';
 import { deviceTimeZone, formatTime } from '@/features/food/domain/day';
-import { daySummary, mealDay } from '@/features/food/domain/summary';
+import { daySummary, mealDay, mealKcal, mealTitleShort } from '@/features/food/domain/summary';
 import type { Meal } from '@/features/food/domain/types';
 import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
 
 import { fmtKcal, fmtLongDate } from '../format';
-import { EmptyDay } from './EmptyDay';
+import { DiaryRow, Thumb } from './DiaryRow';
+import { EmptyDay, LoadingRows } from './EmptyDay';
 import { Dock, DOCK_HEIGHT, LogButton } from './LogButton';
 import { MacroRow } from './MacroRow';
-import { MealCard, Thumb } from './MealCard';
+import { goToday, goWeek } from './nav';
 import { TodayHeader } from './TodayHeader';
 
 /** The device zone, read once outside render. */
@@ -27,11 +28,6 @@ type Props = {
   /** YYYY-MM-DD, the page's day. */
   day: string;
   today: string;
-};
-
-const goToday = () => {
-  if (router.canGoBack()) router.back();
-  else router.replace('/food');
 };
 
 /**
@@ -114,10 +110,11 @@ export function DayPage({ day, today }: Props) {
             {daysMeals.map((meal, i) => (
               <View key={meal.id}>
                 {i > 0 ? <Rule /> : null}
-                <MealCard
-                  meal={meal}
-                  tz={TZ}
-                  hasPhotos={hasPhotos}
+                <DiaryRow
+                  title={mealTitleShort(meal)}
+                  caption={formatTime(meal.eaten_at, TZ)}
+                  kcal={mealKcal(meal)}
+                  thumb={hasPhotos ? (meal.photo_paths[0] ?? null) : 'none'}
                   onPress={() => router.push(`/food/meal/${meal.id}`)}
                 />
               </View>
@@ -142,13 +139,13 @@ export function DayPage({ day, today }: Props) {
         links={
           isToday ? (
             <LinkRow>
-              <LinkLabel label="week" onPress={() => router.push('/food/week')} />
+              <LinkLabel label="week" onPress={goWeek} />
               <LinkLabel label="targets" onPress={() => router.push('/food/goals')} />
             </LinkRow>
           ) : (
             <LinkRow>
               <LinkLabel label="today" onPress={goToday} />
-              <LinkLabel label="week" onPress={() => router.push('/food/week')} />
+              <LinkLabel label="week" onPress={goWeek} />
             </LinkRow>
           )
         }
@@ -160,9 +157,9 @@ export function DayPage({ day, today }: Props) {
 
 /**
  * A draft that was started and not written up: the photo if there is one, centred on a
- * one-line caption ("photo · 4:42 pm") and two quiet links beneath it. "let it go" is two
- * taps: the first arms it for four seconds, the second discards. If that fails the row
- * stays and says so.
+ * one-line caption ("photo · 4:42 pm", the same mono 13 as every diary caption) and two
+ * quiet links beneath it. "let it go" is two taps: the first arms it for four seconds,
+ * the second discards. If that fails the row stays and says so.
  */
 function DraftRow({ draft }: { draft: Meal }) {
   const t = useTheme();
@@ -193,8 +190,12 @@ function DraftRow({ draft }: { draft: Meal }) {
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
       {photo ? <Thumb path={photo} /> : null}
       <View style={{ flex: 1 }}>
-        <Text variant="note" tone="soft" numberOfLines={1}>
-          {kind} · {when}
+        <Text variant="link" tone="soft" numberOfLines={1}>
+          {kind}
+          <Text variant="link" tone="faint">
+            {' · '}
+          </Text>
+          {when}
         </Text>
         {note ? (
           <Text variant="note" tone="soft" numberOfLines={1}>
@@ -211,32 +212,6 @@ function DraftRow({ draft }: { draft: Meal }) {
         </LinkRow>
       </View>
     </View>
-  );
-}
-
-/** Two faint diary lines breathing while the page is fetched. */
-function LoadingRows() {
-  const t = useTheme();
-  const block = (w: number | `${number}%`) => ({
-    width: w,
-    height: t.space.md,
-    borderRadius: t.radius.sm,
-    backgroundColor: t.color.paperSunken,
-  });
-  return (
-    <Breathing>
-      <View accessibilityLabel="fetching the page" style={{ gap: t.space.lg }}>
-        {[0, 1].map((i) => (
-          <View key={i} style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-            <View style={block(t.size.timeColumn - t.space.md)} />
-            <View style={{ flex: 1 }}>
-              <View style={block(i === 0 ? '70%' : '55%')} />
-            </View>
-            <View style={block(t.space.xl)} />
-          </View>
-        ))}
-      </View>
-    </Breathing>
   );
 }
 

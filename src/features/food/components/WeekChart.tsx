@@ -6,7 +6,7 @@ import { HAIRLINE_HEIGHT, Rule, Text } from '@/components';
 import { useTheme } from '@/theme';
 
 import type { DaySummary, WeekSummary } from '../domain/types';
-import { fmtPct } from '../format';
+import { fmtKcal, fmtLongDate, fmtPct } from '../format';
 
 type Props = {
   days: DaySummary[]; // 7, oldest first
@@ -18,6 +18,10 @@ type Props = {
 /** First letter of the weekday, lowercase; local noon so DST never shifts it. */
 const dayLetter = (day: string) =>
   new Date(`${day}T12:00:00`).toLocaleDateString('en-GB', { weekday: 'narrow' }).toLowerCase();
+
+/** What VoiceOver says for a column: "saturday 5 december, 2,151 kcal". */
+const dayLabel = (d: DaySummary) =>
+  d.meal_count > 0 ? `${fmtLongDate(d.day)}, ${fmtKcal(d.kcal)} kcal` : fmtLongDate(d.day);
 
 /**
  * A bar standing on the baseline: square at the foot, two arcs at the top. `h` is at
@@ -37,13 +41,15 @@ const barPath = (x: number, top: number, w: number, bottom: number) => {
 /**
  * Seven strokes on paper, each standing on the baseline Rule. A bar says only that the
  * day was written on; it never changes above the target hairline, which is drawn behind
- * the bars across the full width. A blank day is just its letter. Today's bar and letter
- * are in ink. The columns and the 44pt-tall day letters both open that day's page.
+ * the bars across the full width. A blank day is just its letter. Under each letter the
+ * day's kcal, said once (the figure above is an average, not a repeat); blank when
+ * nothing was written. Today's bar and letter are in ink, the other letters `soft`: they
+ * are the links. The columns and the 44pt-tall letter blocks both open that day's page.
  */
 export function WeekChart({ days, target, today, onPressDay }: Props) {
   const t = useTheme();
   const [width, setWidth] = useState(0);
-  const height = t.space.xxl * 2 + t.space.md;
+  const height = t.size.chartH;
   const barW = t.size.chartBar;
   const col = width > 0 ? width / days.length : 0;
   const peak = Math.max(target, ...days.map((d) => d.kcal)) * 1.08 || 1;
@@ -85,7 +91,7 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
               <Pressable
                 key={d.day}
                 accessibilityRole="button"
-                accessibilityLabel={d.day}
+                accessibilityLabel={dayLabel(d)}
                 onPress={() => onPressDay(d.day)}
                 style={{ flex: 1 }}
               />
@@ -96,20 +102,23 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
       <Rule />
       <View style={{ flexDirection: 'row' }}>
         {days.map((d) => {
-          const letter = (
-            <Text
-              variant="label"
-              tone={d.day === today ? 'ink' : 'faint'}
-              style={{ textAlign: 'center' }}
-            >
-              {dayLetter(d.day)}
-            </Text>
+          const isToday = d.day === today;
+          const column = (
+            <View style={{ alignItems: 'center', paddingTop: t.space.sm }}>
+              <Text variant="label" tone={isToday ? 'ink' : 'soft'}>
+                {dayLetter(d.day)}
+              </Text>
+              {/* Mono 12 without the label's tracking: "2,151" has to sit in a 49pt column. */}
+              <Text variant="label" tone="soft" numberOfLines={1} style={{ letterSpacing: 0 }}>
+                {d.meal_count > 0 ? fmtKcal(d.kcal) : ' '}
+              </Text>
+            </View>
           );
           return onPressDay ? (
             <Pressable
               key={d.day}
               accessibilityRole="link"
-              accessibilityLabel={d.day}
+              accessibilityLabel={dayLabel(d)}
               onPress={() => onPressDay(d.day)}
               style={({ pressed }) => ({
                 flex: 1,
@@ -118,20 +127,15 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
                 opacity: pressed ? 0.6 : 1,
               })}
             >
-              {letter}
+              {column}
             </Pressable>
           ) : (
             <View key={d.day} style={{ flex: 1, minHeight: t.size.row, justifyContent: 'center' }}>
-              {letter}
+              {column}
             </View>
           );
         })}
       </View>
-      {onPressDay ? (
-        <Text variant="caption" tone="soft">
-          tap a day to open it
-        </Text>
-      ) : null}
     </View>
   );
 }

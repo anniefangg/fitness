@@ -28,15 +28,20 @@ export const mealTitle = (meal: Pick<Meal, 'items' | 'note'>): string => {
   return rest.length > 0 ? `${lead} + ${rest.length} more` : lead;
 };
 
+/** A space that never breaks a line. */
+const NBSP = ' ';
+
 /**
- * "porridge oats + 1 more": the first item name, then a count. The diary form, for rows
- * whose title column is narrow (Today, a past day, re-log); two lines at most.
+ * "porridge oats + 1 more": the first item name, then a count. The diary form, for the
+ * `DiaryRow` (Today, a past day, re-log); two lines at most. The count is held together
+ * with non-breaking spaces, so a long title wraps as "porridge oats / + 2 more" and
+ * never orphans "more".
  */
 export const mealTitleShort = (meal: Pick<Meal, 'items' | 'note'>): string => {
   const names = itemNames(meal);
   if (names.length === 0) return meal.note?.trim() || 'meal';
   const [first, ...rest] = names;
-  return rest.length > 0 ? `${first} + ${rest.length} more` : first;
+  return rest.length > 0 ? `${first} +${NBSP}${rest.length}${NBSP}more` : first;
 };
 
 const emptyDay = (day: string): DaySummary => ({ ...EMPTY_MACROS, day, meal_count: 0 });
