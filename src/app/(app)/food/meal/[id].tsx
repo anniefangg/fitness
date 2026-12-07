@@ -4,13 +4,16 @@
 import * as Haptics from 'expo-haptics';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, ConfirmButton, Screen, Text, TextField } from '@/components';
+import { LinkLabel, Screen, Text, TextField } from '@/components';
 import { MealEditor } from '@/features/food/components/log/MealEditor';
 import { draftFromRow } from '@/features/food/domain/nutrition';
 import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
+
+/** How long "tap again to delete" stays armed. */
+const ARMED_MS = 4000;
 
 export default function MealDetail() {
   const t = useTheme();
@@ -21,11 +24,18 @@ export default function MealDetail() {
   const [naming, setNaming] = useState(false);
   const [name, setName] = useState('');
   const [saved, setSaved] = useState(false);
+  const [armed, setArmed] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!loaded) load();
   }, [loaded, load]);
+
+  useEffect(() => {
+    if (!armed) return;
+    const timer = setTimeout(() => setArmed(false), ARMED_MS);
+    return () => clearTimeout(timer);
+  }, [armed]);
 
   const paths = meal?.photo_paths;
   useEffect(() => {
@@ -42,10 +52,10 @@ export default function MealDetail() {
   if (!id || (loaded && !meal)) {
     return (
       <Screen>
-        <Button label="Back" kind="quiet" onPress={() => router.back()} />
         <Text variant="note" tone="soft">
           this meal isn’t in your journal.
         </Text>
+        <LinkLabel label="today" onPress={() => router.replace('/food')} />
       </Screen>
     );
   }
@@ -66,6 +76,11 @@ export default function MealDetail() {
   };
 
   const remove = async () => {
+    if (!armed) {
+      setArmed(true);
+      return;
+    }
+    setArmed(false);
     setError(null);
     try {
       await deleteMeal(id);
@@ -85,39 +100,46 @@ export default function MealDetail() {
       photoPaths={meal.photo_paths}
       mealType={meal.meal_type}
       eatenAt={meal.eaten_at}
+      eatenTz={meal.eaten_tz}
       onSave={async (patch) => {
         await updateMeal(id, patch);
         Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
         router.back();
       }}
+      onCancel={() => router.back()}
       footer={
-        <View style={{ gap: t.space.md, paddingTop: t.space.lg }}>
-          {saved ? (
-            <Text variant="caption" tone="soft">
-              kept as a favourite
-            </Text>
-          ) : naming ? (
-            <View style={{ flexDirection: 'row', gap: t.space.sm, alignItems: 'center' }}>
+        <View style={{ gap: t.space.sm, paddingTop: t.space.md }}>
+          {naming ? (
+            <View style={[styles.row, { gap: t.space.sm }]}>
               <TextField
                 value={name}
                 onChangeText={setName}
                 placeholder="call it…"
                 autoFocus
+                autoCapitalize="none"
                 returnKeyType="done"
                 onSubmitEditing={favourite}
-                style={{ flex: 1 }}
+                style={styles.fill}
               />
-              <Button label="keep" kind="quiet" disabled={!name.trim()} onPress={favourite} />
+              <LinkLabel label="keep" tone="ink" disabled={!name.trim()} onPress={favourite} />
+              <LinkLabel label="not now" tone="faint" onPress={() => setNaming(false)} />
             </View>
           ) : (
-            <Button label="save as favourite" kind="quiet" onPress={() => setNaming(true)} />
+            <View style={[styles.row, { gap: t.space.lg }]}>
+              {saved ? (
+                <Text variant="caption" tone="soft">
+                  kept as a favourite
+                </Text>
+              ) : (
+                <LinkLabel label="save as favourite" onPress={() => setNaming(true)} />
+              )}
+              <LinkLabel
+                label={armed ? 'tap again to delete' : 'delete this meal'}
+                tone={armed ? 'ink' : 'faint'}
+                onPress={() => void remove()}
+              />
+            </View>
           )}
-          <ConfirmButton
-            label="delete this meal"
-            confirmLabel="tap again to delete"
-            kind="quiet"
-            onConfirm={remove}
-          />
           {error ? (
             <Text variant="note" tone="soft">
               {error}
@@ -128,3 +150,8 @@ export default function MealDetail() {
     />
   );
 }
+
+const styles = StyleSheet.create({
+  row: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' },
+  fill: { flex: 1 },
+});

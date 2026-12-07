@@ -24,9 +24,19 @@ export const mealTitle = (meal: Pick<Meal, 'items' | 'note'>): string => {
 
 const emptyDay = (day: string): DaySummary => ({ ...EMPTY_MACROS, day, meal_count: 0 });
 
-/** Totals for one local day from confirmed meals only. */
+/**
+ * The local day a meal belongs to: computed in the zone it was eaten in, so a
+ * London 23:30 dinner stays on its London day when the phone is in Toronto.
+ * `fallbackTz` covers meals that carry no zone.
+ */
+export const mealDay = (
+  meal: Pick<Meal, 'eaten_at'> & Partial<Pick<Meal, 'eaten_tz'>>,
+  fallbackTz: string,
+): string => localDayOf(meal.eaten_at, meal.eaten_tz || fallbackTz);
+
+/** Totals for one local day from confirmed meals only. `tz` is the fallback for meals without eaten_tz. */
 export const daySummary = (meals: readonly Meal[], day: string, tz: string): DaySummary => {
-  const onDay = meals.filter((m) => m.status === 'confirmed' && localDayOf(m.eaten_at, tz) === day);
+  const onDay = meals.filter((m) => m.status === 'confirmed' && mealDay(m, tz) === day);
   const totals = sumMacros(onDay.flatMap((m) => m.items));
   return { ...totals, day, meal_count: onDay.length };
 };

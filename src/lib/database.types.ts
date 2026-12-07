@@ -161,14 +161,14 @@ isOneToOne: false
                   ]
                 },"meals": {
                   Row: {
-                    "created_at": string,"eaten_at": string,"id": string,"meal_type": string,"note": string | null,"photo_paths": string[],"source": string,"status": string,"updated_at": string,"user_id": string
+                    "created_at": string,"eaten_at": string,"eaten_tz": string,"id": string,"meal_type": string,"note": string | null,"photo_paths": string[],"source": string,"status": string,"updated_at": string,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "created_at"?: string,"eaten_at"?: string,"id"?: string,"meal_type": string,"note"?: string | null,"photo_paths"?: string[],"source": string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"eaten_at"?: string,"eaten_tz"?: string,"id"?: string,"meal_type": string,"note"?: string | null,"photo_paths"?: string[],"source": string,"status"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Update: {
-                    "created_at"?: string,"eaten_at"?: string,"id"?: string,"meal_type"?: string,"note"?: string | null,"photo_paths"?: string[],"source"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
+                    "created_at"?: string,"eaten_at"?: string,"eaten_tz"?: string,"id"?: string,"meal_type"?: string,"note"?: string | null,"photo_paths"?: string[],"source"?: string,"status"?: string,"updated_at"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -204,6 +204,7 @@ isOneToOne: false
 { Args: { "p_eaten_at": string,"p_items": Json,"p_meal_id": string,"p_meal_type": string,"p_note": string }; Returns: {
               "created_at": string,
 "eaten_at": string,
+"eaten_tz": string,
 "id": string,
 "meal_type": string,
 "note": string | null,

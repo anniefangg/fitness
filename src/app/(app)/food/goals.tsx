@@ -1,14 +1,19 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, View } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, LinkLabel, Screen, Text } from '@/components';
+import { Button, LinkLabel, Text } from '@/components';
 import { GoalField } from '@/features/food/components/GoalField';
+import { TodayHeader } from '@/features/food/components/TodayHeader';
+import { deviceTimeZone } from '@/features/food/domain/day';
 import type { Macros } from '@/features/food/domain/types';
+import { fmtLongDate, fmtZoneCity } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
+import { useToday } from '@/hooks/useToday';
 import { useTheme } from '@/theme';
 
-const TZ = Intl.DateTimeFormat().resolvedOptions().timeZone;
+const TZ = deviceTimeZone();
 
 const FIELDS: { key: keyof Macros; label: string; unit: 'kcal' | 'g' }[] = [
   { key: 'kcal', label: 'energy', unit: 'kcal' },
@@ -24,8 +29,16 @@ const toText = (g: Macros): Record<keyof Macros, string> => ({
   fat_g: String(Math.round(g.fat_g)),
 });
 
+const leave = () => {
+  if (router.canGoBack()) router.back();
+  else router.replace('/food');
+};
+
+/** The day's targets. Hides the tab bar and owns the one bottom bar: cancel, then save. */
 export default function FoodGoals() {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
+  const today = useToday();
   const { goals, setGoals } = useFood();
   const [text, setText] = useState(() => toText(goals));
   const [busy, setBusy] = useState(false);
@@ -45,7 +58,7 @@ export default function FoodGoals() {
     setNote(null);
     try {
       await setGoals(parsed);
-      router.back();
+      leave();
     } catch (e) {
       setNote((e as Error).message);
       setBusy(false);
@@ -53,53 +66,66 @@ export default function FoodGoals() {
   };
 
   return (
-    <Screen scroll>
-      <View
-        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}
+    <SafeAreaView style={[styles.fill, { backgroundColor: t.color.paper }]}>
+      <KeyboardAvoidingView
+        style={styles.fill}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
-        <View style={{ gap: t.space.xs }}>
-          <Text variant="label" tone="soft" style={{ textTransform: 'lowercase' }}>
-            a day
+        <ScrollView
+          contentContainerStyle={{ padding: t.space.lg, gap: t.space.lg }}
+          keyboardShouldPersistTaps="handled"
+        >
+          <TodayHeader eyebrow={fmtLongDate(today)} title="targets" />
+
+          <Text variant="note" tone="soft">
+            these are yours to change whenever.
           </Text>
-          <Text variant="display">targets</Text>
-        </View>
-        <LinkLabel label="today" onPress={() => router.back()} />
-      </View>
 
-      <Text variant="note" tone="soft">
-        these are yours to change whenever.
-      </Text>
+          <View style={{ gap: t.space.md }}>
+            {FIELDS.map((f) => (
+              <GoalField
+                key={f.key}
+                label={f.label}
+                unit={f.unit}
+                value={text[f.key]}
+                onChange={(v) => setText((prev) => ({ ...prev, [f.key]: v }))}
+              />
+            ))}
+          </View>
 
-      <View style={{ gap: t.space.md }}>
-        {FIELDS.map((f) => (
-          <GoalField
-            key={f.key}
-            label={f.label}
-            unit={f.unit}
-            value={text[f.key]}
-            onChange={(v) => setText((prev) => ({ ...prev, [f.key]: v }))}
+          <Text variant="caption" tone="faint">
+            days turn over at midnight, {fmtZoneCity(TZ)} time
+          </Text>
+
+          {note ? (
+            <Text variant="note" tone="soft">
+              {note}
+            </Text>
+          ) : null}
+        </ScrollView>
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: t.space.lg,
+            paddingTop: t.space.md,
+            paddingBottom: Math.max(insets.bottom, t.space.md),
+          }}
+        >
+          <LinkLabel label="cancel" onPress={leave} disabled={busy} />
+          <Button
+            label="save"
+            size="pill"
+            busy={busy}
+            disabled={!changed || !valid}
+            onPress={save}
           />
-        ))}
-      </View>
-
-      <Text variant="caption" tone="faint">
-        days begin and end in {TZ.replace(/_/g, ' ')}
-      </Text>
-
-      {note ? (
-        <Text variant="note" tone="soft">
-          {note}
-        </Text>
-      ) : null}
-
-      <View style={{ flex: 1 }} />
-      <Button
-        label="save"
-        busy={busy}
-        disabled={!changed || !valid}
-        onPress={save}
-        style={{ minHeight: 56 }}
-      />
-    </Screen>
+        </View>
+      </KeyboardAvoidingView>
+    </SafeAreaView>
   );
 }
+
+const styles = StyleSheet.create({ fill: { flex: 1 } });

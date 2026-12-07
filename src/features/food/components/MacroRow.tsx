@@ -4,12 +4,14 @@ import { Hairline, Text } from '@/components';
 import { useTheme } from '@/theme';
 
 import type { Macros } from '../domain/types';
+import { fmtPair } from '../format';
 
 type Props = { eaten: Macros; target: Macros };
 
-const grams = (n: number) => Math.round(n).toLocaleString('en-GB');
-
-/** protein / carbs / fat as three small columns, each "82 / 120 g" over a 2px bar. */
+/**
+ * protein / carbs / fat as three small columns, each "62 / 120 g" over a 2pt hairline.
+ * The only place on the day's page where the macro hues appear.
+ */
 export function MacroRow({ eaten, target }: Props) {
   const t = useTheme();
   const cols = [
@@ -27,14 +29,14 @@ export function MacroRow({ eaten, target }: Props) {
       {cols.map((c) => (
         <View
           key={c.key}
-          style={{ flex: 1, gap: t.space.xs + 2 }}
-          accessibilityLabel={`${c.key} ${grams(c.eaten)} of ${grams(c.target)} grams`}
+          style={{ flex: 1, gap: t.space.sm }}
+          accessibilityLabel={`${c.key} ${Math.round(c.eaten)} of ${Math.round(c.target)} grams`}
         >
-          <Text variant="label" tone="faint" style={{ textTransform: 'lowercase' }}>
+          <Text variant="label" tone="faint">
             {c.key}
           </Text>
           <Text variant="mono" tone="soft">
-            {grams(c.eaten)} / {grams(c.target)} g
+            {fmtPair(c.eaten, c.target, 'g')}
           </Text>
           <Hairline fill={c.target > 0 ? c.eaten / c.target : 0} color={c.color} />
         </View>

@@ -1,7 +1,7 @@
 -- Food module RLS and integrity tests. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(33);
+select plan(35);
 
 insert into auth.users (id, email, aud, role)
 values
@@ -92,9 +92,13 @@ select is((select kcal from public.daily_food_summary where day = '2026-12-07'),
 select is((select fat_g from public.daily_food_summary where day = '2026-12-07'), 35.5::numeric, 'the summary sums fat');
 select is((select meal_count from public.daily_food_summary where day = '2026-12-07'), 1, 'the summary counts one confirmed meal');
 
--- Local day follows the profile timezone (13:00Z is already the next day in Auckland).
+-- Local day follows the meal's own eaten_tz, not the profile (13:00Z is already the
+-- next day in Auckland). The profile zone is only used for the AI call cap.
+select is((select eaten_tz from public.meals where id = '10000000-0000-0000-0000-000000000001'), 'Europe/London', 'eaten_tz defaults to Europe/London');
 insert into public.food_profile (timezone) values ('Pacific/Auckland');
-select is((select day from public.daily_food_summary), '2026-12-08'::date, 'the day is computed in the profile timezone');
+select is((select day from public.daily_food_summary), '2026-12-07'::date, 'the profile timezone does not move the summary day');
+update public.meals set eaten_tz = 'Pacific/Auckland' where id = '10000000-0000-0000-0000-000000000001';
+select is((select day from public.daily_food_summary), '2026-12-08'::date, 'the summary day is computed in the meal''s eaten_tz');
 
 -- AI call cap: 60 allowed, the 61st refused.
 select is(

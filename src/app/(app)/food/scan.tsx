@@ -5,17 +5,26 @@ import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
-import { Button, Screen, Text } from '@/components';
+import { Breathing, Text } from '@/components';
 import { BarcodeFrame } from '@/features/food/components/entry/BarcodeFrame';
+import { EntryBar } from '@/features/food/components/entry/EntryBar';
+import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { ProductSheet } from '@/features/food/components/entry/ProductSheet';
+import { useUndoLog } from '@/features/food/components/entry/UndoLine';
 import { putAnalysis } from '@/features/food/components/log/analysisCache';
 import { deviceTimeZone, guessMealType } from '@/features/food/domain/day';
 import { newLocalId } from '@/features/food/domain/nutrition';
-import type { BarcodeProduct, Macros } from '@/features/food/domain/types';
+import type { BarcodeProduct, DraftItem, Macros } from '@/features/food/domain/types';
+import { fmtLongDate } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
+import { useToday } from '@/hooks/useToday';
 import { useTheme } from '@/theme';
 
+const TZ = deviceTimeZone();
+
 const tick = () => Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light).catch(() => {});
+const done = () =>
+  Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
 type Phase =
   | { kind: 'scanning' }
@@ -24,11 +33,26 @@ type Phase =
   | { kind: 'missing'; code: string }
   | { kind: 'error' };
 
+const barcodeItem = (product: BarcodeProduct, grams: number, macros: Macros): DraftItem => ({
+  ...macros,
+  local_id: newLocalId(),
+  name: product.name,
+  portion_desc: `${Math.round(grams)} g`,
+  grams,
+  confidence: 'high',
+  item_source: 'barcode',
+  barcode: product.barcode,
+  ai_original: null,
+  scale: 1,
+});
+
 /** Point the camera at a barcode; the product comes up as a sheet. */
 export default function ScanBarcode() {
   const t = useTheme();
+  const today = useToday();
   const [permission, requestPermission] = useCameraPermissions();
-  const { lookupBarcode, createDraft } = useFood();
+  const { lookupBarcode, createDraft, relog } = useFood();
+  const undoLog = useUndoLog();
   const [phase, setPhase] = useState<Phase>({ kind: 'scanning' });
   const [adding, setAdding] = useState(false);
   const [addError, setAddError] = useState<string | null>(null);
@@ -51,30 +75,37 @@ export default function ScanBarcode() {
   const scanAgain = () => {
     locked.current = false;
     setAddError(null);
+    undoLog.dismiss();
     setPhase({ kind: 'scanning' });
   };
 
+  /** "add to today": logs it at once, relog-style, with an undo line. */
   const add = async (product: BarcodeProduct, grams: number, macros: Macros) => {
+    setAdding(true);
+    setAddError(null);
+    try {
+      const mealId = await relog(
+        [barcodeItem(product, grams, macros)],
+        guessMealType(new Date().toISOString(), TZ),
+      );
+      done();
+      undoLog.show({ mealId, name: product.name });
+    } catch {
+      setAddError('that didn’t save. nothing was added, so try once more.');
+    } finally {
+      setAdding(false);
+    }
+  };
+
+  /** "edit first": the draft and editor path, as before. */
+  const editFirst = async (product: BarcodeProduct, grams: number, macros: Macros) => {
     setAdding(true);
     setAddError(null);
     try {
       const mealId = await createDraft('barcode');
       putAnalysis(mealId, {
-        items: [
-          {
-            ...macros,
-            local_id: newLocalId(),
-            name: product.name,
-            portion_desc: `${Math.round(grams)} g`,
-            grams,
-            confidence: 'high',
-            item_source: 'barcode',
-            barcode: product.barcode,
-            ai_original: null,
-            scale: 1,
-          },
-        ],
-        meal_type_guess: guessMealType(new Date().toISOString(), deviceTimeZone()),
+        items: [barcodeItem(product, grams, macros)],
+        meal_type_guess: guessMealType(new Date().toISOString(), TZ),
         clarifying_question: null,
         photo_uris: [],
         photo_paths: [],
@@ -87,38 +118,50 @@ export default function ScanBarcode() {
     }
   };
 
-  if (!permission) return <Screen>{null}</Screen>;
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/food');
+  };
+
+  if (!permission) {
+    return (
+      <EntryPage title="scan a barcode" bar={<EntryBar cancel={{ label: 'cancel', onPress: leave }} />}>
+        {null}
+      </EntryPage>
+    );
+  }
 
   if (!permission.granted) {
     return (
-      <Screen>
-        <View style={{ gap: t.space.xs }}>
-          <Text variant="label" tone="soft">
-            food
-          </Text>
-          <Text variant="display">the camera is off</Text>
-        </View>
-        <Text variant="body" tone="soft">
-          scanning a barcode needs the camera. you can allow it, or just tell me what you ate and
-          I’ll work it out from that.
-        </Text>
-        <View style={styles.fill} />
-        <View style={{ gap: t.space.sm }}>
-          {permission.canAskAgain ? (
-            <Button label="allow the camera" onPress={() => requestPermission()} />
-          ) : null}
-          <Button
-            label="describe it instead"
-            kind={permission.canAskAgain ? 'quiet' : 'primary'}
-            onPress={() => router.replace('/food/text')}
+      <EntryPage
+        eyebrow={fmtLongDate(today)}
+        title="the camera is off"
+        bar={
+          <EntryBar
+            cancel={{ label: 'cancel', onPress: leave }}
+            secondary={
+              permission.canAskAgain
+                ? { label: 'describe it instead', onPress: () => router.replace('/food/text') }
+                : undefined
+            }
+            primary={
+              permission.canAskAgain
+                ? { label: 'allow the camera', onPress: () => requestPermission() }
+                : { label: 'describe it instead', onPress: () => router.replace('/food/text') }
+            }
           />
-          <Button label="cancel" kind="quiet" onPress={() => router.back()} />
-        </View>
-      </Screen>
+        }
+      >
+        <Text variant="body" tone="soft">
+          scanning a barcode needs the camera. you can allow it, or just write down what you ate
+          and it’ll be worked out from that.
+        </Text>
+      </EntryPage>
     );
   }
 
   const scanning = phase.kind === 'scanning';
+  const looking = phase.kind === 'looking';
 
   return (
     <View style={[styles.fill, { backgroundColor: t.color.ink }]}>
@@ -129,7 +172,11 @@ export default function ScanBarcode() {
         onBarcodeScanned={scanning ? onScanned : undefined}
       />
       {scanning ? <BarcodeFrame /> : null}
-      {phase.kind === 'looking' ? <BarcodeFrame caption="looking it up…" /> : null}
+      {looking ? (
+        <Breathing active>
+          <BarcodeFrame caption="looking it up…" />
+        </Breathing>
+      ) : null}
 
       <SafeAreaView
         style={[StyleSheet.absoluteFill, { padding: t.space.md }]}
@@ -139,7 +186,7 @@ export default function ScanBarcode() {
           accessibilityRole="button"
           accessibilityLabel="close"
           hitSlop={8}
-          onPress={() => router.back()}
+          onPress={leave}
           style={({ pressed }) => [
             styles.close,
             {
@@ -156,13 +203,17 @@ export default function ScanBarcode() {
 
         <View style={styles.fill} />
 
-        {scanning || phase.kind === 'looking' ? (
+        {scanning || looking ? (
           <Pressable
             accessibilityRole="button"
-            onPress={() => router.back()}
-            style={({ pressed }) => [styles.cancel, { opacity: pressed ? 0.6 : 1 }]}
+            accessibilityLabel="cancel"
+            onPress={leave}
+            style={({ pressed }) => [
+              styles.cancel,
+              { paddingHorizontal: t.space.lg, opacity: pressed ? 0.6 : 1 },
+            ]}
           >
-            <Text variant="label" style={{ color: t.color.paperRaised }}>
+            <Text variant="label" style={[styles.lower, { color: t.color.paperRaised }]}>
               cancel
             </Text>
           </Pressable>
@@ -174,45 +225,72 @@ export default function ScanBarcode() {
           product={phase.product}
           busy={adding}
           error={addError}
+          logged={undoLog.logged}
+          undoing={undoLog.undoing}
           onAdd={(grams, macros) => add(phase.product, grams, macros)}
+          onEditFirst={(grams, macros) => editFirst(phase.product, grams, macros)}
+          onUndo={undoLog.undo}
+          onDone={() => router.replace('/food')}
           onScanAgain={scanAgain}
         />
       ) : null}
 
       {phase.kind === 'missing' || phase.kind === 'error' ? (
-        <View
-          style={[
-            styles.sheet,
-            {
-              backgroundColor: t.color.paper,
-              borderTopLeftRadius: t.radius.lg,
-              borderTopRightRadius: t.radius.lg,
-              padding: t.space.lg,
-              paddingBottom: t.space.xl,
-              gap: t.space.lg,
-            },
-          ]}
-        >
-          <Text variant="title">
-            {phase.kind === 'missing'
-              ? 'not in the database. photograph the label, or type it?'
-              : 'the lookup didn’t come back. try again, or type it?'}
-          </Text>
-          {phase.kind === 'missing' ? (
-            <Text variant="mono" tone="faint">
-              {phase.code}
-            </Text>
-          ) : null}
-          <View style={{ gap: t.space.sm }}>
-            <Button
-              label="photograph the label"
-              onPress={() => router.replace('/food/log?mode=camera')}
-            />
-            <Button label="type it" kind="quiet" onPress={() => router.replace('/food/text')} />
-            <Button label="scan again" kind="quiet" onPress={scanAgain} />
-          </View>
-        </View>
+        <MissSheet
+          code={phase.kind === 'missing' ? phase.code : null}
+          onPhotographLabel={() => router.replace('/food/log?mode=camera&hint=label')}
+          onTypeIt={() => router.replace('/food/text')}
+          onScanAgain={scanAgain}
+        />
       ) : null}
+    </View>
+  );
+}
+
+type MissProps = {
+  /** The code that wasn't found, or null when the lookup itself failed. */
+  code: string | null;
+  onPhotographLabel: () => void;
+  onTypeIt: () => void;
+  onScanAgain: () => void;
+};
+
+/** The sheet for a product that isn't known, or a lookup that didn't come back. */
+function MissSheet({ code, onPhotographLabel, onTypeIt, onScanAgain }: MissProps) {
+  const t = useTheme();
+  return (
+    <View
+      style={[
+        styles.sheet,
+        {
+          backgroundColor: t.color.paper,
+          borderTopLeftRadius: t.radius.lg,
+          borderTopRightRadius: t.radius.lg,
+        },
+      ]}
+    >
+      <View style={{ padding: t.space.lg, paddingBottom: 0, gap: t.space.sm }}>
+        <Text variant="title">
+          {code !== null
+            ? 'not in the database. photograph the label, or type it?'
+            : 'the lookup didn’t come back. try again, or type it?'}
+        </Text>
+        {code !== null ? (
+          <Text variant="mono" tone="faint">
+            {code}
+          </Text>
+        ) : null}
+      </View>
+      <EntryBar
+        edge={false}
+        cancel={{ label: 'scan again', onPress: onScanAgain }}
+        secondary={{ label: 'type it', onPress: onTypeIt }}
+        primary={
+          code !== null
+            ? { label: 'photograph the label', onPress: onPhotographLabel }
+            : { label: 'type it', onPress: onTypeIt }
+        }
+      />
     </View>
   );
 }
@@ -220,6 +298,7 @@ export default function ScanBarcode() {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   close: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center' },
-  cancel: { minHeight: 44, alignSelf: 'center', justifyContent: 'center', paddingHorizontal: 24 },
+  cancel: { minHeight: 44, alignSelf: 'center', justifyContent: 'center' },
+  lower: { textTransform: 'lowercase' },
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
 });

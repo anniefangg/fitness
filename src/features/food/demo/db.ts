@@ -103,12 +103,14 @@ export const insertDraft = async (
   source: MealSource,
   eatenAt: string,
   mealType: MealType,
+  eatenTz: string,
 ): Promise<Meal> => {
   await wait(DELAY_MS);
   const now = new Date().toISOString();
   const meal: Meal = {
     id: nextId('demo-meal'),
     eaten_at: eatenAt,
+    eaten_tz: eatenTz,
     meal_type: mealType,
     source,
     status: 'draft',
@@ -163,7 +165,8 @@ export const confirmMeal = async (mealId: string, patch: ConfirmPatchShape): Pro
   return clone(confirmed);
 };
 
-export const deleteMeal = async (mealId: string): Promise<void> => {
+/** No bucket in demo, so there are no photos to remove first. */
+export const deleteMeal = async (mealId: string, _photoPaths: readonly string[]): Promise<void> => {
   await wait(DELAY_MS);
   meals = meals.filter((m) => m.id !== mealId);
 };

@@ -73,8 +73,10 @@ export const OFF_FIELDS =
   'product_name,product_name_en,generic_name,brands,nutriments,serving_quantity';
 export const OFF_USER_AGENT = 'AnnieLifeOS/0.1 (personal)';
 
-/** Signed photo URLs for this session. Cleared on reset. */
-const urlCache = new Map<string, string>();
+/** Signed photo URLs for this session, with the instant each one expires. Cleared on reset. */
+const urlCache = new Map<string, { url: string; expiresAt: number }>();
+/** Refetch a signed URL once fewer than this many ms remain, so a cached one never 403s mid-view. */
+export const SIGNED_URL_REFRESH_MARGIN_MS = 5 * 60 * 1000;
 
 const message = (e: unknown, fallback: string) =>
   e instanceof Error && e.message ? e.message : fallback;
@@ -85,6 +87,17 @@ const byEatenDesc = (a: Meal, b: Meal) =>
 
 const upsertMeal = (meals: Meal[], meal: Meal): Meal[] =>
   [...meals.filter((m) => m.id !== meal.id), meal].sort(byEatenDesc);
+
+/**
+ * Merge a fresh server window into the local list: the server wins by id, and
+ * local drafts it doesn't know about yet (still being created or uploaded to)
+ * are kept rather than dropped.
+ */
+export const mergeLoaded = (local: readonly Meal[], fromServer: readonly Meal[]): Meal[] => {
+  const serverIds = new Set(fromServer.map((m) => m.id));
+  const inFlight = local.filter((m) => m.status === 'draft' && !serverIds.has(m.id));
+  return [...fromServer, ...inFlight].sort(byEatenDesc);
+};
 
 /** A locally patched copy of a meal, for optimistic updates before the server answers. */
 const applyPatch = (meal: Meal, patch: MealPatch, status: Meal['status']): Meal => ({
@@ -144,7 +157,7 @@ export const useFood = create<FoodState>((set, get) => ({
               fat_g: goals.fat_g,
             }
           : { ...DEFAULT_GOALS },
-        meals,
+        meals: mergeLoaded(get().meals, meals),
         saved,
         loaded: true,
         error: null,
@@ -170,7 +183,8 @@ export const useFood = create<FoodState>((set, get) => ({
 
   createDraft: async (source, eatenAt) => {
     const at = eatenAt ?? new Date().toISOString();
-    const meal = await db.insertDraft(source, at, guessMealType(at, deviceTimeZone()));
+    const tz = deviceTimeZone();
+    const meal = await db.insertDraft(source, at, guessMealType(at, tz), tz);
     set({ meals: upsertMeal(get().meals, meal) });
     return meal.id;
   },
@@ -207,9 +221,10 @@ export const useFood = create<FoodState>((set, get) => ({
 
   deleteMeal: async (mealId) => {
     const before = get().meals;
+    const photoPaths = before.find((m) => m.id === mealId)?.photo_paths ?? [];
     set({ meals: before.filter((m) => m.id !== mealId) });
     try {
-      await db.deleteMeal(mealId);
+      await db.deleteMeal(mealId, photoPaths);
     } catch (e) {
       set({ meals: before });
       throw e;
@@ -257,19 +272,26 @@ export const useFood = create<FoodState>((set, get) => ({
 
   relog: async (items, mealType, eatenAt) => {
     const at = eatenAt ?? new Date().toISOString();
-    const draft = await db.insertDraft('relog', at, mealType);
+    const draft = await db.insertDraft('relog', at, mealType, deviceTimeZone());
     try {
       const meal = await db.confirmMeal(draft.id, {
         eaten_at: at,
         meal_type: mealType,
         note: null,
-        items: items.map((it) => ({ ...it, ai_original: null })),
+        // A re-log is a copy the user vouched for: no AI provenance or confidence
+        // travels with it. Barcode items keep their source (the barcode is still true).
+        items: items.map((it) => ({
+          ...it,
+          item_source: it.item_source === 'barcode' ? 'barcode' : 'manual',
+          confidence: null,
+          ai_original: null,
+        })),
       });
       set({ meals: upsertMeal(get().meals, meal) });
       return meal.id;
     } catch (e) {
-      // Don't leave an empty draft behind.
-      await db.deleteMeal(draft.id).catch(() => undefined);
+      // Don't leave an empty draft behind (it has no photos).
+      await db.deleteMeal(draft.id, []).catch(() => undefined);
       throw e;
     }
   },
@@ -293,10 +315,11 @@ export const useFood = create<FoodState>((set, get) => ({
   },
 
   photoUrl: async (path) => {
+    const now = Date.now();
     const cached = urlCache.get(path);
-    if (cached) return cached;
+    if (cached && cached.expiresAt - now >= SIGNED_URL_REFRESH_MARGIN_MS) return cached.url;
     const url = await db.signedPhotoUrl(path);
-    urlCache.set(path, url);
+    urlCache.set(path, { url, expiresAt: now + db.SIGNED_URL_TTL_S * 1000 });
     return url;
   },
 }));

@@ -198,6 +198,7 @@ const mealFromEntry = (today: string, e: Entry, index: number): Meal => {
   return {
     id,
     eaten_at,
+    eaten_tz: DEMO_TZ,
     meal_type: e.type,
     source: e.source,
     status: 'confirmed',
@@ -332,6 +333,7 @@ const draftMeal = (nowIso: string): Meal => {
   return {
     id: 'demo-meal-draft',
     eaten_at,
+    eaten_tz: DEMO_TZ,
     meal_type: 'snack',
     source: 'photo',
     status: 'draft',

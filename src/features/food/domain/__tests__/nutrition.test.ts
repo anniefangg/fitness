@@ -4,6 +4,7 @@ import {
   aiItemToDraft,
   draftFromRow,
   fromPer100g,
+  manualItem,
   newLocalId,
   oilQuickAdd,
   scaleItem,
@@ -26,7 +27,7 @@ const ai: AiItem = {
 const draft = (): DraftItem => aiItemToDraft(ai, 0);
 
 describe('scaleItem', () => {
-  it('scales grams and macros from the current values and compounds scale', () => {
+  it('scales grams and macros from the base; the factor is absolute, not compounding', () => {
     const half = scaleItem(draft(), 0.5);
     expect(half.grams).toBe(50);
     expect(half.kcal).toBe(75); // 74.5 rounds to 75
@@ -34,14 +35,39 @@ describe('scaleItem', () => {
     expect(half.carbs_g).toBe(0.8);
     expect(half.fat_g).toBe(5.2);
     expect(half.scale).toBe(0.5);
-    const back = scaleItem(half, 2);
-    expect(back.scale).toBe(1);
-    expect(back.grams).toBe(100);
-    expect(back.kcal).toBe(150); // rounding is from the current (rounded) values
+    const double = scaleItem(half, 2);
+    expect(double.scale).toBe(2);
+    expect(double.grams).toBe(200);
+    expect(double.kcal).toBe(298); // 2 × the base 149, not 4 × the half
+    const back = scaleItem(double, 1);
+    expect(back).toMatchObject({ grams: 100, kcal: 149, protein_g: 13.1, scale: 1 });
+  });
+
+  it('½ then 2× then 1× returns the original numbers for a manual 7 kcal item', () => {
+    const tiny = manualItem('Mint', { kcal: 7, protein_g: 0.1, carbs_g: 1.7, fat_g: 0 }, 3);
+    const half = scaleItem(tiny, 0.5);
+    expect(half).toMatchObject({ kcal: 4, protein_g: 0.1, carbs_g: 0.9, grams: 1.5, scale: 0.5 });
+    const double = scaleItem(half, 2);
+    expect(double).toMatchObject({ kcal: 14, protein_g: 0.2, carbs_g: 3.4, grams: 6, scale: 2 });
+    expect(scaleItem(double, 1)).toMatchObject({
+      kcal: 7,
+      protein_g: 0.1,
+      carbs_g: 1.7,
+      fat_g: 0,
+      grams: 3,
+      scale: 1,
+    });
+  });
+
+  it('freezes a base-less item as its own base on first use', () => {
+    const { base: _dropped, ...bare } = draft();
+    const half = scaleItem(bare, 0.5);
+    expect(half.base).toEqual({ kcal: 149, protein_g: 13.1, carbs_g: 1.6, fat_g: 10.3, grams: 100 });
+    expect(scaleItem(half, 1).kcal).toBe(149);
   });
 
   it('leaves null grams alone and keeps ai_original untouched', () => {
-    const noGrams = { ...draft(), grams: null };
+    const noGrams = { ...draft(), grams: null, base: { ...ai, grams: null } };
     const out = scaleItem(noGrams, 1.5);
     expect(out.grams).toBeNull();
     expect(out.kcal).toBe(224);
@@ -50,16 +76,19 @@ describe('scaleItem', () => {
 });
 
 describe('setGrams', () => {
-  it('rescales macros proportionally from the current grams', () => {
+  it('rescales macros proportionally from the base grams', () => {
     const out = setGrams(draft(), 150);
     expect(out.grams).toBe(150);
     expect(out.kcal).toBe(224);
     expect(out.protein_g).toBe(19.7);
     expect(out.scale).toBe(1.5);
+    // Then from the same base again, not from the 150 g copy.
+    expect(setGrams(out, 100)).toMatchObject({ grams: 100, kcal: 149, scale: 1 });
   });
 
   it('falls back to the AI per-gram values when grams are missing or 0', () => {
-    const zero = { ...draft(), grams: 0, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
+    const { base: _dropped, ...noBase } = draft();
+    const zero = { ...noBase, grams: 0, kcal: 0, protein_g: 0, carbs_g: 0, fat_g: 0 };
     const out = setGrams(zero, 50);
     expect(out.kcal).toBe(75);
     expect(out.fat_g).toBe(5.2);
@@ -67,7 +96,7 @@ describe('setGrams', () => {
   });
 
   it('leaves macros as they are when there is nothing to scale from', () => {
-    const manual = oilQuickAdd('oil', 'tsp');
+    const { base: _dropped, ...manual } = oilQuickAdd('oil', 'tsp');
     const bare = { ...manual, grams: null, ai_original: null };
     const out = setGrams(bare, 20);
     expect(out.grams).toBe(20);
@@ -113,17 +142,19 @@ describe('oilQuickAdd', () => {
     expect(oilTsp.confidence).toBe('medium');
     expect(oilTsp.scale).toBe(1);
     expect(oilTsp.ai_original).toBeNull();
+    expect(oilTsp.base).toEqual({ kcal: 40, protein_g: 0, carbs_g: 0, fat_g: 4.5, grams: 4.5 });
   });
 });
 
 describe('aiItemToDraft and draftFromRow', () => {
-  it('keeps the ai original and starts at scale 1', () => {
+  it('keeps the ai original, freezes it as the base and starts at scale 1', () => {
     const d = aiItemToDraft(ai, 2);
     expect(d.ai_original).toEqual(ai);
     expect(d.ai_original).not.toBe(ai);
     expect(d.item_source).toBe('ai');
     expect(d.scale).toBe(1);
     expect(d.kcal).toBe(149);
+    expect(d.base).toEqual({ kcal: 149, protein_g: 13.1, carbs_g: 1.6, fat_g: 10.3, grams: 100 });
   });
 
   it('derives scale from grams vs the ai original when reading a row', () => {
@@ -146,7 +177,12 @@ describe('aiItemToDraft and draftFromRow', () => {
     const d = draftFromRow(row);
     expect(d.local_id).toBe('i1');
     expect(d.scale).toBe(1.5);
-    expect(draftFromRow({ ...row, ai_original: null }).scale).toBe(1);
+    // The AI estimate is the base, so 1× goes back to it and the chips line up with scale.
+    expect(d.base).toEqual({ kcal: 149, protein_g: 13.1, carbs_g: 1.6, fat_g: 10.3, grams: 100 });
+    expect(scaleItem(d, 1).kcal).toBe(149);
+    const plain = draftFromRow({ ...row, ai_original: null });
+    expect(plain.scale).toBe(1);
+    expect(plain.base).toEqual({ kcal: 224, protein_g: 19.7, carbs_g: 2.4, fat_g: 15.5, grams: 150 });
   });
 });
 

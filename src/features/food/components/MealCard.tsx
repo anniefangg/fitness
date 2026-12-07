@@ -8,13 +8,18 @@ import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
 
 import type { Meal } from '../domain/types';
+import { fmtKcal } from '../format';
 
-export const formatKcal = (n: number) => Math.round(n).toLocaleString('en-GB');
+/** @deprecated use `fmtKcal` from features/food/format. Kept so older call sites compile. */
+export const formatKcal = fmtKcal;
 
-const THUMB = 56;
+/** The thumbnail is the touch size: 44pt square, the smallest thing a thumb can hit. */
+export const THUMB = 44;
+/** The leading time column: wide enough for "10:30 am" in mono on one line. */
+export const TIME_COLUMN = 72;
 
 /** Resolve a private photo path to a signed URL; null while loading or if it fails. */
-function usePhotoUrl(path: string | undefined) {
+export function usePhotoUrl(path: string | undefined) {
   const photoUrl = useFood((s) => s.photoUrl);
   const [url, setUrl] = useState<string | null>(null);
   useEffect(() => {
@@ -34,62 +39,56 @@ function usePhotoUrl(path: string | undefined) {
   return path ? url : null;
 }
 
-/** Photo thumbnail, or a quiet serif monogram for meals that were typed or scanned. */
-function Thumb({ path, title }: { path: string | undefined; title: string }) {
+/** A 44pt photo thumbnail. Nothing is drawn for meals without a photo: no tile, no letter. */
+export function Thumb({ path }: { path: string | undefined }) {
   const t = useTheme();
   const url = usePhotoUrl(path);
+  if (!path) return null;
   const box = {
     width: THUMB,
     height: THUMB,
-    borderRadius: t.radius.photo,
+    borderRadius: t.radius.sm,
     backgroundColor: t.color.paperSunken,
-    overflow: 'hidden' as const,
-    alignItems: 'center' as const,
-    justifyContent: 'center' as const,
   };
-  if (url) return <Image source={{ uri: url }} style={box} accessibilityIgnoresInvertColors />;
-  return (
-    <View style={box}>
-      {path ? null : (
-        <Text variant="title" tone="soft">
-          {title.trim().charAt(0).toUpperCase() || '·'}
-        </Text>
-      )}
-    </View>
-  );
+  if (!url) return <View style={box} />;
+  return <Image source={{ uri: url }} style={box} accessibilityIgnoresInvertColors />;
 }
 
 type Props = { meal: Meal; tz: string; onPress: () => void };
 
-/** One meal on the day's page: thumbnail, title, time, and its kcal in mono on the right. */
+/**
+ * One meal as a diary line: the time in the margin, the serif title, the kcal in mono,
+ * and the photo at the far right if there was one.
+ */
 export function MealCard({ meal, tz, onPress }: Props) {
   const t = useTheme();
   const title = mealTitle(meal);
+  const time = formatTime(meal.eaten_at, tz);
+  const photo = meal.photo_paths[0];
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={`${title}, ${formatTime(meal.eaten_at, tz)}, ${formatKcal(mealKcal(meal))} kcal`}
+      accessibilityLabel={`${title}, ${time}, ${fmtKcal(mealKcal(meal))} kcal`}
       onPress={onPress}
       style={({ pressed }) => ({
         flexDirection: 'row',
         alignItems: 'center',
         gap: t.space.md,
         minHeight: THUMB,
+        paddingVertical: t.space.sm,
         opacity: pressed ? 0.6 : 1,
       })}
     >
-      <Thumb path={meal.photo_paths[0]} title={title} />
-      <View style={{ flex: 1, gap: 2 }}>
-        <Text variant="body" numberOfLines={2}>
-          {title}
-        </Text>
-        <Text variant="label" tone="faint" style={{ textTransform: 'lowercase' }}>
-          {formatTime(meal.eaten_at, tz)}
-        </Text>
-      </View>
-      <Text variant="mono" tone="soft" style={{ textAlign: 'right' }}>
-        {formatKcal(mealKcal(meal))}
+      <Text variant="mono" tone="faint" style={{ width: TIME_COLUMN, flexShrink: 0 }}>
+        {time}
       </Text>
+      <Text variant="body" numberOfLines={2} style={{ flex: 1 }}>
+        {title}
+      </Text>
+      <Text variant="mono" tone="soft" style={{ textAlign: 'right' }}>
+        {fmtKcal(mealKcal(meal))}
+      </Text>
+      {photo ? <Thumb path={photo} /> : null}
     </Pressable>
   );
 }

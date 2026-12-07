@@ -1,11 +1,14 @@
 import * as Haptics from 'expo-haptics';
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, Screen, Text } from '@/components';
+import { Text } from '@/components';
+import { EntryBar } from '@/features/food/components/entry/EntryBar';
+import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { FavouriteRow } from '@/features/food/components/entry/FavouriteRow';
 import { RecentMealRow } from '@/features/food/components/entry/RecentMealRow';
+import { UndoLine, useUndoLog } from '@/features/food/components/entry/UndoLine';
 import {
   deviceTimeZone,
   formatDayLabel,
@@ -15,6 +18,7 @@ import {
 import { draftFromRow, newLocalId } from '@/features/food/domain/nutrition';
 import { mealKcal, mealTitle } from '@/features/food/domain/summary';
 import type { DraftItem, Meal } from '@/features/food/domain/types';
+import { fmtLongDate } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
 import { useToday } from '@/hooks/useToday';
 import { useTheme } from '@/theme';
@@ -46,13 +50,19 @@ const recentMeals = (meals: Meal[], today: string) => {
 const done = () =>
   Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
 
-/** Log something you've had before: a favourite or a meal from the last fortnight. */
+/**
+ * Log something you've had before: a favourite or a meal from the last
+ * fortnight. One tap logs it; a quiet "logged · undo" line sits at the top
+ * for five seconds, and the page stays so another can be added.
+ */
 export default function Relog() {
   const t = useTheme();
   const today = useToday();
   const { meals, saved, loaded, load, relog, removeFavourite } = useFood();
+  const undoLog = useUndoLog();
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [loggedAny, setLoggedAny] = useState(false);
 
   useEffect(() => {
     if (!loaded) load();
@@ -60,16 +70,18 @@ export default function Relog() {
 
   const recent = useMemo(() => recentMeals(meals, today), [meals, today]);
 
-  const logAgain = async (sourceId: string, items: DraftItem[]) => {
+  const logAgain = async (sourceId: string, name: string, items: DraftItem[]) => {
     if (busyId) return;
     setBusyId(sourceId);
     setError(null);
     try {
-      await relog(items, guessMealType(new Date().toISOString(), TZ));
+      const mealId = await relog(items, guessMealType(new Date().toISOString(), TZ));
       done();
-      router.replace('/food');
+      setLoggedAny(true);
+      undoLog.show({ mealId, name });
     } catch {
       setError('that didn’t save. nothing was logged, so try once more.');
+    } finally {
       setBusyId(null);
     }
   };
@@ -83,19 +95,41 @@ export default function Relog() {
     }
   };
 
-  return (
-    <Screen scroll>
-      <View style={{ gap: t.space.xs }}>
-        <Text variant="label" tone="soft">
-          food
-        </Text>
-        <Text variant="display">log it again</Text>
-      </View>
+  const leave = () => {
+    if (router.canGoBack()) router.back();
+    else router.replace('/food');
+  };
 
+  return (
+    <EntryPage
+      scroll
+      eyebrow={fmtLongDate(today)}
+      title="log it again"
+      notice={
+        <UndoLine
+          logged={undoLog.logged}
+          undoing={undoLog.undoing}
+          error={undoLog.error}
+          onUndo={undoLog.undo}
+        />
+      }
+      bar={
+        loggedAny ? (
+          <EntryBar primary={{ label: 'done', onPress: leave, disabled: busyId !== null }} />
+        ) : (
+          <EntryBar cancel={{ label: 'cancel', onPress: leave, disabled: busyId !== null }} />
+        )
+      }
+    >
       <View style={{ gap: t.space.sm }}>
-        <Text variant="label" tone="soft">
-          favourites
-        </Text>
+        <View style={[styles.sectionRow, { gap: t.space.sm }]}>
+          <Text variant="label" tone="soft" style={styles.lower}>
+            favourites
+          </Text>
+          <Text variant="caption" tone="faint">
+            kcal
+          </Text>
+        </View>
         {saved.length === 0 ? (
           <Text variant="note" tone="soft">
             nothing saved yet. any meal can be kept as a favourite from its page.
@@ -106,9 +140,12 @@ export default function Relog() {
               key={s.id}
               name={s.name}
               kcal={s.items.reduce((sum, i) => sum + i.kcal, 0)}
+              busy={busyId === s.id}
+              disabled={busyId !== null && busyId !== s.id}
               onPress={() =>
                 logAgain(
                   s.id,
+                  s.name,
                   s.items.map((i) => ({
                     ...i,
                     local_id: newLocalId(),
@@ -124,7 +161,7 @@ export default function Relog() {
       </View>
 
       <View style={{ gap: t.space.sm }}>
-        <Text variant="label" tone="soft">
+        <Text variant="label" tone="soft" style={styles.lower}>
           recent
         </Text>
         {loaded && recent.length === 0 ? (
@@ -138,9 +175,12 @@ export default function Relog() {
             title={mealTitle(m)}
             dayLabel={formatDayLabel(localDayOf(m.eaten_at, TZ), today)}
             kcal={mealKcal(m)}
+            busy={busyId === m.id}
+            disabled={busyId !== null && busyId !== m.id}
             onPress={() =>
               logAgain(
                 m.id,
+                mealTitle(m),
                 m.items.map((row) => ({ ...draftFromRow(row), local_id: newLocalId() })),
               )
             }
@@ -153,13 +193,11 @@ export default function Relog() {
           {error}
         </Text>
       ) : null}
-
-      <Button
-        label="cancel"
-        kind="quiet"
-        onPress={() => router.back()}
-        disabled={busyId !== null}
-      />
-    </Screen>
+    </EntryPage>
   );
 }
+
+const styles = StyleSheet.create({
+  sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
+  lower: { textTransform: 'lowercase' },
+});

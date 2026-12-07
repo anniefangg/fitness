@@ -3,11 +3,12 @@ import { useState } from 'react';
 import { Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Text } from '@/components';
+import { Button, Rule, Text } from '@/components';
 import { useTheme } from '@/theme';
 
 type Row = { label: string; go: () => void };
 
+/** The fastest way (a favourite, one tap) sits with the camera, not last. */
 const ROWS: Row[] = [
   {
     label: 'take a photo',
@@ -17,16 +18,19 @@ const ROWS: Row[] = [
     label: 'choose from library',
     go: () => router.push({ pathname: '/food/log', params: { mode: 'library' } }),
   },
+  { label: 'recent & favourites', go: () => router.push('/food/relog') },
   { label: 'describe it', go: () => router.push('/food/text') },
   { label: 'scan a barcode', go: () => router.push('/food/scan') },
-  { label: 'recent & favourites', go: () => router.push('/food/relog') },
 ];
 
-export const LOG_BUTTON_HEIGHT = 56;
+/** The compact pill's height; the page leaves room for it above the tab bar. */
+export const LOG_BUTTON_HEIGHT = 48;
+/** How far the pill sits above the tab bar. */
+export const LOG_BUTTON_LIFT = 16;
 
 /**
- * The one primary action on the day's page, fixed at the bottom where a thumb rests.
- * Tapping it lifts a small sheet with the five ways to write a meal down.
+ * The one primary action on today's page: a compact pill, right-aligned, 16pt above the
+ * tab bar. Tapping it lifts a small sheet with the five ways to write a meal down.
  */
 export function LogButton() {
   const t = useTheme();
@@ -40,65 +44,53 @@ export function LogButton() {
 
   return (
     <>
-      <View pointerEvents="box-none" style={[styles.dock, { padding: t.space.lg }]}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="log a meal"
+      <View
+        pointerEvents="box-none"
+        style={[styles.dock, { paddingHorizontal: t.space.lg, paddingBottom: LOG_BUTTON_LIFT }]}
+      >
+        <Button
+          label="+ log a meal"
+          size="compact"
           onPress={() => setOpen(true)}
-          style={({ pressed }) => ({
-            height: LOG_BUTTON_HEIGHT,
-            borderRadius: t.radius.pill,
-            backgroundColor: t.color.accent,
-            alignItems: 'center',
-            justifyContent: 'center',
-            opacity: pressed ? 0.8 : 1,
-          })}
-        >
-          <Text variant="label" style={{ color: t.color.accentInk, textTransform: 'lowercase' }}>
-            + log a meal
-          </Text>
-        </Pressable>
+          style={{ alignSelf: 'flex-end' }}
+        />
       </View>
 
       <Modal visible={open} transparent animationType="slide" onRequestClose={close}>
-        <Pressable style={styles.fill} onPress={close} accessibilityLabel="close" />
+        <Pressable
+          style={[styles.fill, { backgroundColor: t.color.ink, opacity: 0.25 }]}
+          onPress={close}
+          accessibilityLabel="close"
+        />
         <View
           style={{
             backgroundColor: t.color.paperRaised,
             borderTopLeftRadius: t.radius.lg,
             borderTopRightRadius: t.radius.lg,
-            borderColor: t.color.line,
-            borderWidth: StyleSheet.hairlineWidth,
             paddingHorizontal: t.space.lg,
             paddingTop: t.space.md,
             paddingBottom: Math.max(insets.bottom, t.space.lg) + t.space.sm,
           }}
         >
-          <Text
-            variant="label"
-            tone="faint"
-            style={{ textTransform: 'lowercase', marginBottom: t.space.xs }}
-          >
+          <Text variant="label" tone="faint" style={{ marginBottom: t.space.xs }}>
             write it down
           </Text>
           {ROWS.map((row, i) => (
-            <Pressable
-              key={row.label}
-              accessibilityRole="button"
-              accessibilityLabel={row.label}
-              onPress={() => pick(row)}
-              style={({ pressed }) => ({
-                minHeight: 52,
-                justifyContent: 'center',
-                borderTopWidth: i === 0 ? 0 : StyleSheet.hairlineWidth,
-                borderTopColor: t.color.line,
-                opacity: pressed ? 0.6 : 1,
-              })}
-            >
-              <Text variant="body" tone={i === ROWS.length - 1 ? 'soft' : 'ink'}>
-                {row.label}
-              </Text>
-            </Pressable>
+            <View key={row.label}>
+              {i > 0 ? <Rule /> : null}
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={row.label}
+                onPress={() => pick(row)}
+                style={({ pressed }) => ({
+                  minHeight: 52,
+                  justifyContent: 'center',
+                  opacity: pressed ? 0.6 : 1,
+                })}
+              >
+                <Text variant="body">{row.label}</Text>
+              </Pressable>
+            </View>
           ))}
         </View>
       </Modal>
@@ -108,5 +100,5 @@ export function LogButton() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  dock: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  dock: { position: 'absolute', left: 0, right: 0, bottom: 0, alignItems: 'flex-end' },
 });

@@ -32,6 +32,9 @@ create table public.meals (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null default auth.uid() references auth.users (id) on delete cascade,
   eaten_at timestamptz not null default now(),
+  -- The IANA zone the meal was eaten in. Its local day is derived from this, not from
+  -- the device or the profile, so a meal keeps its day when the user travels.
+  eaten_tz text not null default 'Europe/London' check (char_length(eaten_tz) between 1 and 64),
   meal_type text not null check (meal_type in ('breakfast', 'lunch', 'dinner', 'snack')),
   source text not null check (source in ('photo', 'text', 'barcode', 'manual', 'relog')),
   status text not null default 'draft' check (status in ('draft', 'confirmed')),
@@ -146,23 +149,23 @@ from anon;
 revoke insert, update, delete on public.food_ai_calls from authenticated;
 
 -- Daily summary ---------------------------------------------------------------------
--- One row per user per local day with at least one confirmed meal. Runs as the caller
--- (security_invoker), so RLS on meals and meal_items applies and each user sees only
--- their own days. Life garden reads this later to grow the Body bed.
+-- One row per user per local day with at least one confirmed meal. The day is the
+-- meal's own local day (eaten_at in eaten_tz), matching what the app shows. Runs as the
+-- caller (security_invoker), so RLS on meals and meal_items applies and each user sees
+-- only their own days. Life garden reads this later to grow the Body bed.
 
 create view public.daily_food_summary
 with (security_invoker = true)
 as
 select
   m.user_id,
-  (m.eaten_at at time zone coalesce(p.timezone, 'Europe/London'))::date as day,
+  (m.eaten_at at time zone m.eaten_tz)::date as day,
   coalesce(sum(i.kcal), 0) as kcal,
   coalesce(sum(i.protein_g), 0) as protein_g,
   coalesce(sum(i.carbs_g), 0) as carbs_g,
   coalesce(sum(i.fat_g), 0) as fat_g,
   count(distinct m.id)::int as meal_count
 from public.meals m
-left join public.food_profile p on p.user_id = m.user_id
 left join public.meal_items i on i.meal_id = m.id
 where m.status = 'confirmed'
 group by 1, 2;

@@ -11,31 +11,37 @@ type GlyphName = 'leaf' | 'bowl';
 /** Which glyph each tab route draws. Routes not listed get no glyph, only a label. */
 const GLYPHS: Record<string, GlyphName> = { index: 'leaf', food: 'bowl' };
 
-/** Small lucide-style line glyphs drawn by hand, so no icon library is needed. */
+const GLYPH_SIZE = 20;
+const GLYPH_STROKE = 1.5;
+
+/**
+ * Small line glyphs drawn by hand at one stroke weight, so no icon library is needed.
+ * Both sit on the same baseline (y = 21 of 24) so they line up with the labels below.
+ */
 function Glyph({ name, color }: { name: GlyphName; color: string }) {
   const stroke = {
     stroke: color,
-    strokeWidth: 1.6,
+    strokeWidth: GLYPH_STROKE,
     strokeLinecap: 'round',
     strokeLinejoin: 'round',
     fill: 'none',
   } as const;
   return (
-    <Svg width={20} height={20} viewBox="0 0 24 24">
+    <Svg width={GLYPH_SIZE} height={GLYPH_SIZE} viewBox="0 0 24 24">
       {name === 'leaf' ? (
         <>
           <Path
-            d="M11 20A7 7 0 0 1 9.8 6.1C15.5 5 17 4.5 19 2c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"
+            d="M11 21A7 7 0 0 1 9.8 7.1C15.5 6 17 5.5 19 3c1 2 2 4.2 2 8 0 5.5-4.8 10-10 10Z"
             {...stroke}
           />
-          <Path d="M2 21c0-3 1.9-5.4 5.1-6C9.5 14.5 12 13 13 12" {...stroke} />
+          <Path d="M3 21c0-3 1.9-5.4 5.1-6C10.5 14.5 13 13 14 12" {...stroke} />
         </>
       ) : (
         <>
-          <Path d="M3 11h18a9 9 0 0 1-18 0Z" {...stroke} />
-          <Path d="M8 20h8" {...stroke} />
-          <Path d="M9.5 7.5c0-1 .8-1.3.8-2.3S9.5 4 9.5 3" {...stroke} />
-          <Path d="M14 7.5c0-1 .8-1.3.8-2.3S14 4 14 3" {...stroke} />
+          <Path d="M3.5 12.5h17a8.5 8.5 0 0 1-17 0Z" {...stroke} />
+          <Path d="M9 21h6" {...stroke} />
+          <Path d="M9.5 8.5c0-1 .8-1.4.8-2.4S9.5 4.8 9.5 3.8" {...stroke} />
+          <Path d="M14 8.5c0-1 .8-1.4.8-2.4S14 4.8 14 3.8" {...stroke} />
         </>
       )}
     </Svg>
@@ -52,6 +58,7 @@ const hidden = (style: unknown) =>
  * The journal's tab bar: paper, one hairline on top, two lowercase mono labels.
  * Routes with `tabBarItemStyle: { display: 'none' }` are kept out of the bar; when the
  * focused route sets `tabBarStyle: { display: 'none' }` the bar steps aside entirely.
+ * Tapping the tab you are already on goes back to the top of that section.
  */
 export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: BottomTabBarProps) {
   const t = useTheme();
@@ -86,7 +93,7 @@ export function TabBar({ state, descriptors, emitter, navigateToTab, insets }: B
         const glyph = GLYPHS[route.name];
         const onPress = () => {
           const e = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-          if (!active && !e.defaultPrevented) navigateToTab(route.key);
+          if (!e.defaultPrevented) navigateToTab(route.key);
         };
         return (
           <Pressable

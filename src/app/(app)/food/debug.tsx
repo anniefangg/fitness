@@ -2,8 +2,10 @@ import { router } from 'expo-router';
 import { useMemo } from 'react';
 import { View } from 'react-native';
 
-import { LinkLabel, Screen, Text } from '@/components';
+import { Rule, Screen, Text } from '@/components';
+import { TodayHeader } from '@/features/food/components/TodayHeader';
 import { correctionStats } from '@/features/food/domain/summary';
+import { fmtKcal, fmtLongDate } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
 import { useToday } from '@/hooks/useToday';
 import { useTheme } from '@/theme';
@@ -25,31 +27,41 @@ export default function FoodDebug() {
 
   const rows: [string, string][] = [
     ['items edited', `${Math.round(stats.editedShare * 100)}%`],
-    ['mean kcal correction', `${Math.round(stats.meanAbsKcalCorrection)}`],
-    ['n', `${stats.n}`],
+    ['mean kcal correction', fmtKcal(stats.meanAbsKcalCorrection)],
+    ['n', fmtKcal(stats.n)],
     ['window', `${DAYS} days`],
   ];
 
   return (
     <Screen>
-      <View
-        style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-end' }}
-      >
-        <Text variant="label" tone="soft" style={{ textTransform: 'lowercase' }}>
-          debug · corrections
-        </Text>
-        <LinkLabel label="today" onPress={() => router.back()} />
-      </View>
-      <View style={{ gap: t.space.sm }}>
-        {rows.map(([k, v]) => (
-          <View key={k} style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-            <Text variant="mono" tone="soft">
-              {k}
-            </Text>
-            <Text variant="mono">{v}</Text>
+      <TodayHeader
+        eyebrow={fmtLongDate(today)}
+        title="corrections"
+        links={[{ label: 'today', onPress: () => router.back() }]}
+      />
+      <View>
+        {rows.map(([k, v], i) => (
+          <View key={k}>
+            {i > 0 ? <Rule /> : null}
+            <View
+              style={{
+                flexDirection: 'row',
+                justifyContent: 'space-between',
+                alignItems: 'center',
+                minHeight: 44,
+              }}
+            >
+              <Text variant="mono" tone="soft">
+                {k}
+              </Text>
+              <Text variant="mono">{v}</Text>
+            </View>
           </View>
         ))}
       </View>
+      <Text variant="caption" tone="faint" style={{ marginTop: t.space.sm }}>
+        how often the AI’s guess was changed before it was logged
+      </Text>
     </Screen>
   );
 }

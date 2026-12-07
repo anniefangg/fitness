@@ -60,6 +60,8 @@ export type MealItemRow = Macros & {
 export type MealRow = {
   id: string;
   eaten_at: string; // ISO timestamptz
+  /** IANA zone the meal was eaten in; its local day is computed here, not on the device. */
+  eaten_tz: string;
   meal_type: MealType;
   source: MealSource;
   status: MealStatus;
@@ -81,8 +83,14 @@ export type DraftItem = Macros & {
   item_source: ItemSource;
   barcode: string | null;
   ai_original: AiItem | null;
-  /** Portion multiplier applied by chips; 1 means untouched. */
+  /** Portion multiplier applied by chips, relative to `base`; 1 means untouched. */
   scale: number;
+  /**
+   * The frozen as-loaded portion the chips and the grams field scale from: the AI's
+   * estimate, the barcode/manual values, or the saved row. Absent on hand-built
+   * items; scaleItem then freezes the item itself as the base on first use.
+   */
+  base?: Macros & { grams: number | null };
 };
 
 export type FoodGoals = Macros & {
@@ -95,7 +103,7 @@ export const DEFAULT_GOALS: Macros = { kcal: 1900, protein_g: 120, carbs_g: 200,
 export type SavedMeal = {
   id: string;
   name: string;
-  items: Omit<DraftItem, 'local_id' | 'scale' | 'ai_original'>[];
+  items: Omit<DraftItem, 'local_id' | 'scale' | 'ai_original' | 'base'>[];
   created_at: string;
 };
 

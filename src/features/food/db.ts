@@ -69,6 +69,7 @@ type ProfileDbRow = { user_id: string; timezone: string };
 
 type MealInsert = {
   eaten_at: string;
+  eaten_tz: string;
   meal_type: MealType;
   source: MealSource;
   status: 'draft';
@@ -313,14 +314,23 @@ export const upsertTimezone = async (timezone: string): Promise<void> => {
   if (r.error) throw friendly('Couldn’t save your timezone', r.error);
 };
 
+/** Start a draft meal. `eatenTz` is the IANA zone it was eaten in (the device's, at logging time). */
 export const insertDraft = async (
   source: MealSource,
   eatenAt: string,
   mealType: MealType,
+  eatenTz: string,
 ): Promise<Meal> => {
   const r = await db
     .from('meals')
-    .insert({ eaten_at: eatenAt, meal_type: mealType, source, status: 'draft', photo_paths: [] })
+    .insert({
+      eaten_at: eatenAt,
+      eaten_tz: eatenTz,
+      meal_type: mealType,
+      source,
+      status: 'draft',
+      photo_paths: [],
+    })
     .select(MEAL_SELECT)
     .single();
   return toMeal(must('Couldn’t start a new meal', r));
@@ -351,7 +361,19 @@ export const confirmMeal = async (mealId: string, patch: ConfirmPatch): Promise<
   return fetchMeal(mealId);
 };
 
-export const deleteMeal = async (mealId: string): Promise<void> => {
+/**
+ * Delete a meal and its photos. The photos go first, best effort: a failed
+ * removal must not block the delete (the row is what the user sees), and the
+ * bucket's own-folder policy means nothing else can be hit by mistake.
+ */
+export const deleteMeal = async (mealId: string, photoPaths: readonly string[]): Promise<void> => {
+  if (photoPaths.length > 0) {
+    try {
+      await db.storage.from('meal-photos').remove([...photoPaths]);
+    } catch {
+      // Orphaned objects are tolerable; a stuck meal is not.
+    }
+  }
   const r = await db.from('meals').delete().eq('id', mealId);
   if (r.error) throw friendly('Couldn’t delete the meal', r.error);
 };

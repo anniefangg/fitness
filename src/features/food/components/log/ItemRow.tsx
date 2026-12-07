@@ -1,30 +1,40 @@
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Text } from '@/components';
 import type { DraftItem } from '@/features/food/domain/types';
+import { fmtG, fmtKcal, fmtMacros } from '@/features/food/format';
 import { useTheme } from '@/theme';
+
+import { InlinePortions } from './PortionChips';
 
 type Props = {
   item: DraftItem;
   expanded: boolean;
   onPress: () => void;
+  /** Inline ½ · 1 · 2 on the collapsed row; omitted for items with nothing to scale from. */
+  onScale?: (factor: number) => void;
   children?: ReactNode;
 };
 
 const r = (n: number) => Math.round(n).toString();
 
+/** "150 g · p 46 · c 0 · f 5": one muted mono line, no hues. */
+export const macroLine = (item: DraftItem) =>
+  item.grams != null ? `${fmtG(item.grams)} · ${fmtMacros(item)}` : fmtMacros(item);
+
 /**
- * One line of the meal: serif name, italic portion, mono numbers on the right.
- * A low-confidence estimate gets a faint "~" before its kcal, nothing louder.
+ * One line of the meal: serif name, italic portion, bare kcal on the right in mono,
+ * the macro line under it, and the portion pills under that. A low-confidence
+ * estimate gets a faint "~" before its kcal, nothing louder.
  */
-export function ItemRow({ item, expanded, onPress, children }: Props) {
+export function ItemRow({ item, expanded, onPress, onScale, children }: Props) {
   const t = useTheme();
   const rough = item.confidence === 'low';
   return (
     <View
       style={{
-        borderBottomWidth: 1,
+        borderBottomWidth: StyleSheet.hairlineWidth,
         borderBottomColor: t.color.line,
         paddingVertical: t.space.md,
         gap: t.space.sm,
@@ -33,18 +43,15 @@ export function ItemRow({ item, expanded, onPress, children }: Props) {
       <Pressable
         accessibilityRole="button"
         accessibilityState={{ expanded }}
-        accessibilityLabel={`${item.name}, ${r(item.kcal)} calories`}
+        accessibilityLabel={`${item.name || 'unnamed item'}, ${r(item.kcal)} calories`}
+        accessibilityHint="opens the editor for this item"
         onPress={onPress}
-        style={({ pressed }) => ({
-          flexDirection: 'row',
-          alignItems: 'flex-start',
-          gap: t.space.md,
-          minHeight: 44,
-          opacity: pressed ? 0.6 : 1,
-        })}
+        style={({ pressed }) => [styles.head, { gap: t.space.md, opacity: pressed ? 0.6 : 1 }]}
       >
         <View style={{ flex: 1, gap: 2 }}>
-          <Text variant="body">{item.name}</Text>
+          <Text variant="body" numberOfLines={2}>
+            {item.name || 'something'}
+          </Text>
           {item.portion_desc ? (
             <Text variant="caption" tone="soft">
               {item.portion_desc}
@@ -52,33 +59,29 @@ export function ItemRow({ item, expanded, onPress, children }: Props) {
           ) : null}
         </View>
         <View style={{ alignItems: 'flex-end', gap: 2 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'baseline' }}>
+          <Text variant="mono">
             {rough ? (
               <Text variant="mono" tone="faint">
                 ~
               </Text>
             ) : null}
-            <Text variant="mono">{r(item.kcal)} kcal</Text>
-          </View>
-          <View style={{ flexDirection: 'row', gap: t.space.xs }}>
-            {item.grams != null ? (
-              <Text variant="label" tone="faint" style={{ textTransform: 'none' }}>
-                {r(item.grams)}g ·
-              </Text>
-            ) : null}
-            <Text variant="label" style={{ color: t.color.macro.protein, textTransform: 'none' }}>
-              {r(item.protein_g)}p
-            </Text>
-            <Text variant="label" style={{ color: t.color.macro.carbs, textTransform: 'none' }}>
-              {r(item.carbs_g)}c
-            </Text>
-            <Text variant="label" style={{ color: t.color.macro.fat, textTransform: 'none' }}>
-              {r(item.fat_g)}f
-            </Text>
-          </View>
+            {fmtKcal(item.kcal)}
+          </Text>
+          <Text variant="mono" tone="soft">
+            {macroLine(item)}
+          </Text>
         </View>
       </Pressable>
+      {onScale && !expanded ? (
+        <View style={{ alignSelf: 'flex-end' }}>
+          <InlinePortions scale={item.scale} onChange={onScale} />
+        </View>
+      ) : null}
       {expanded ? children : null}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  head: { flexDirection: 'row', alignItems: 'flex-start', minHeight: 44 },
+});

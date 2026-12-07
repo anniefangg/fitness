@@ -4,6 +4,7 @@ import {
   correctionStats,
   daySummary,
   macroSplit,
+  mealDay,
   mealKcal,
   mealTitle,
   weekSummary,
@@ -42,9 +43,11 @@ const meal = (
   eatenAt: string,
   items: MealItemRow[],
   status: Meal['status'] = 'confirmed',
+  eatenTz = LONDON,
 ): Meal => ({
   id,
   eaten_at: eatenAt,
+  eaten_tz: eatenTz,
   meal_type: 'lunch',
   source: 'photo',
   status,
@@ -65,6 +68,9 @@ const meals: Meal[] = [
   meal('c', '2026-12-02T12:00:00Z', [item('c', 'Soup', 300)], 'draft'), // excluded
   meal('d', '2026-12-03T23:30:00-05:00', [item('d', 'Late snack', 100)]), // 04:30Z on 4 Dec: 4 Dec in London
 ];
+
+/** The same meals with no zone of their own, so the fallback `tz` decides the day. */
+const zoneless = meals.map((m) => ({ ...m, eaten_tz: '' }));
 
 describe('mealKcal and mealTitle', () => {
   it('sums kcal', () => {
@@ -110,10 +116,33 @@ describe('daySummary', () => {
     });
   });
 
-  it('places a late Toronto meal on the Toronto day', () => {
-    expect(daySummary(meals, '2026-12-03', 'America/Toronto').meal_count).toBe(1);
-    expect(daySummary(meals, '2026-12-03', LONDON).meal_count).toBe(0);
-    expect(daySummary(meals, '2026-12-04', LONDON).meal_count).toBe(1);
+  it('falls back to the given tz for meals without eaten_tz', () => {
+    expect(daySummary(zoneless, '2026-12-03', 'America/Toronto').meal_count).toBe(1);
+    expect(daySummary(zoneless, '2026-12-03', LONDON).meal_count).toBe(0);
+    expect(daySummary(zoneless, '2026-12-04', LONDON).meal_count).toBe(1);
+  });
+
+  it('keeps a London 23:30 meal on its London day when the device is in Toronto', () => {
+    // 23:30 London on 1 Dec is 18:30 in Toronto: same day either way. The sharp case
+    // is the reverse: a 00:30 London snack is still 1 Dec in Toronto, yet it belongs
+    // to 2 Dec because that is where it was eaten.
+    const late = meal('late', '2026-12-01T23:30:00Z', [item('late', 'Crisps', 200)]);
+    const afterMidnight = meal('am', '2026-12-02T00:30:00Z', [item('am', 'Toast', 100)]);
+    const TORONTO = 'America/Toronto';
+    expect(mealDay(late, TORONTO)).toBe('2026-12-01');
+    expect(mealDay(afterMidnight, TORONTO)).toBe('2026-12-02');
+    expect(daySummary([late, afterMidnight], '2026-12-01', TORONTO).meal_count).toBe(1);
+    expect(daySummary([late, afterMidnight], '2026-12-02', TORONTO).meal_count).toBe(1);
+    // A meal actually eaten in Toronto at 23:30 stays on the Toronto day in London.
+    const toronto = meal('t', '2026-12-03T23:30:00-05:00', [item('t', 'x', 1)], 'confirmed', TORONTO);
+    expect(mealDay(toronto, LONDON)).toBe('2026-12-03');
+    expect(daySummary([toronto], '2026-12-03', LONDON).meal_count).toBe(1);
+  });
+
+  it('weekSummary groups by each meal\'s own zone', () => {
+    const toronto = meal('t', '2026-12-03T23:30:00-05:00', [item('t', 'x', 100)], 'confirmed', 'America/Toronto');
+    const w = weekSummary([toronto], '2026-12-04', LONDON);
+    expect(w.days.map((d) => d.kcal)).toEqual([0, 0, 0, 0, 0, 100, 0]);
   });
 });
 
@@ -129,6 +158,7 @@ describe('weekSummary', () => {
       '2026-12-03',
       '2026-12-04',
     ]);
+    // meal d was eaten in London (eaten_tz), so it lands on 4 Dec.
     expect(w.days.map((d) => d.kcal)).toEqual([0, 0, 0, 504, 0, 0, 100]);
     expect(w.loggedDays).toBe(2);
     expect(w.average).toEqual({ kcal: 302, protein_g: 25, carbs_g: 50, fat_g: 12.5 });

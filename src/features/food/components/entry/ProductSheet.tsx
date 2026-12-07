@@ -1,19 +1,31 @@
 import { useState } from 'react';
 import { StyleSheet, View } from 'react-native';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Button, Chips, Text, TextField } from '@/components';
+import { Chip, ChipRow, LinkLabel, Text, TextField } from '@/components';
 import { fromPer100g } from '@/features/food/domain/nutrition';
 import type { BarcodeProduct, Macros } from '@/features/food/domain/types';
+import { fmtKcal } from '@/features/food/format';
 import { useTheme } from '@/theme';
 
+import { EntryBar } from './EntryBar';
+import { type Logged, UndoLine } from './UndoLine';
+
 const PORTIONS = ['50', '100', '150', '200'] as const;
-type Portion = (typeof PORTIONS)[number];
 
 type Props = {
   product: BarcodeProduct;
   busy?: boolean;
   error?: string | null;
+  /** The product was just logged; the sheet shows "logged · undo" and a done pill. */
+  logged?: Logged | null;
+  undoing?: boolean;
+  /** Log it straight to today. */
   onAdd: (grams: number, macros: Macros) => void;
+  /** Open the editor with it instead. */
+  onEditFirst: (grams: number, macros: Macros) => void;
+  onUndo: () => void;
+  onDone: () => void;
   onScanAgain: () => void;
 };
 
@@ -22,13 +34,29 @@ const parseGrams = (text: string): number | null => {
   return Number.isFinite(n) && n > 0 ? n : null;
 };
 
-/** Bottom sheet for a scanned product: name, a grams stepper and live macros. */
-export function ProductSheet({ product, busy, error, onAdd, onScanAgain }: Props) {
+/**
+ * Bottom sheet for a scanned product: name, grams, live figures, and one bar:
+ * "edit first" on the left, "add to today" on the right. Adding logs it at
+ * once; the sheet then reads "logged · undo" with a done pill.
+ */
+export function ProductSheet({
+  product,
+  busy,
+  error,
+  logged,
+  undoing,
+  onAdd,
+  onEditFirst,
+  onUndo,
+  onDone,
+  onScanAgain,
+}: Props) {
   const t = useTheme();
+  const insets = useSafeAreaInsets();
   const [gramsText, setGramsText] = useState(String(product.serving_g ?? 100));
   const grams = parseGrams(gramsText);
   const macros = grams === null ? null : fromPer100g(product.per100g, grams);
-  const chip = (PORTIONS as readonly string[]).includes(gramsText) ? (gramsText as Portion) : null;
+  const ready = grams !== null && macros !== null && !busy;
 
   return (
     <View
@@ -38,75 +66,127 @@ export function ProductSheet({ product, busy, error, onAdd, onScanAgain }: Props
           backgroundColor: t.color.paper,
           borderTopLeftRadius: t.radius.lg,
           borderTopRightRadius: t.radius.lg,
-          padding: t.space.lg,
-          paddingBottom: t.space.xl,
-          gap: t.space.lg,
+          paddingBottom: insets.bottom,
         },
       ]}
     >
-      <View style={{ gap: t.space.xs / 2 }}>
-        <Text variant="title">{product.name}</Text>
-        {product.brand ? (
-          <Text variant="note" tone="soft">
-            {product.brand}
-          </Text>
-        ) : null}
-      </View>
-
-      <View style={{ gap: t.space.sm }}>
-        <Text variant="label" tone="soft">
-          how much
-        </Text>
-        <View style={[styles.rowCenter, { gap: t.space.sm }]}>
-          <TextField
-            value={gramsText}
-            onChangeText={setGramsText}
-            keyboardType="decimal-pad"
-            selectTextOnFocus
-            accessibilityLabel="grams"
-            style={{ width: 96, fontFamily: t.type.mono.fontFamily, textAlign: 'center' }}
-          />
-          <Text variant="mono" tone="soft">
-            g
-          </Text>
+      <View style={{ padding: t.space.lg, paddingBottom: 0, gap: t.space.lg }}>
+        <View style={[styles.rowTop, { gap: t.space.md }]}>
+          <View style={[styles.fill, { gap: t.space.xs / 2 }]}>
+            <Text variant="title" numberOfLines={2}>
+              {product.name}
+            </Text>
+            {product.brand ? (
+              <Text variant="note" tone="soft">
+                {product.brand}
+              </Text>
+            ) : null}
+          </View>
+          <LinkLabel label="scan again" onPress={onScanAgain} disabled={busy} />
         </View>
-        <Chips options={PORTIONS} value={chip} onChange={setGramsText} label={(v) => `${v} g`} />
+
+        {logged ? (
+          <UndoLine logged={logged} undoing={undoing} onUndo={onUndo} />
+        ) : (
+          <>
+            <View style={{ gap: t.space.sm }}>
+              <Text variant="label" tone="soft" style={styles.lower}>
+                how much
+              </Text>
+              <View style={[styles.rowCenter, { gap: t.space.sm }]}>
+                <TextField
+                  value={gramsText}
+                  onChangeText={setGramsText}
+                  keyboardType="decimal-pad"
+                  selectTextOnFocus
+                  editable={!busy}
+                  accessibilityLabel="grams"
+                  style={{ width: 96, fontFamily: t.type.mono.fontFamily, textAlign: 'center' }}
+                />
+                <Text variant="mono" tone="soft">
+                  g
+                </Text>
+              </View>
+              <ChipRow>
+                {PORTIONS.map((p) => (
+                  <Chip
+                    key={p}
+                    label={`${p} g`}
+                    selected={gramsText === p}
+                    onPress={() => setGramsText(p)}
+                  />
+                ))}
+              </ChipRow>
+            </View>
+
+            <View style={[styles.rowCenter, { gap: t.space.md }]}>
+              <Figure label="kcal" value={macros?.kcal} kcal />
+              <Figure label="protein" value={macros?.protein_g} unit="g" />
+              <Figure label="carbs" value={macros?.carbs_g} unit="g" />
+              <Figure label="fat" value={macros?.fat_g} unit="g" />
+            </View>
+          </>
+        )}
       </View>
 
-      <View style={[styles.rowCenter, { gap: t.space.md }]}>
-        <Figure label="kcal" value={macros?.kcal} />
-        <Figure label="protein" value={macros?.protein_g} unit="g" />
-        <Figure label="carbs" value={macros?.carbs_g} unit="g" />
-        <Figure label="fat" value={macros?.fat_g} unit="g" />
-      </View>
-
-      {error ? (
-        <Text variant="note" tone="soft">
-          {error}
-        </Text>
-      ) : null}
-
-      <View style={{ gap: t.space.sm }}>
-        <Button
-          label="add to today"
-          busy={busy}
-          disabled={grams === null}
-          onPress={() => {
-            if (grams !== null && macros) onAdd(grams, macros);
+      {logged ? (
+        <EntryBar
+          edge={false}
+          safe={false}
+          cancel={{ label: 'scan another', onPress: onScanAgain, disabled: undoing }}
+          primary={{ label: 'done', onPress: onDone, disabled: undoing }}
+        />
+      ) : (
+        <EntryBar
+          edge={false}
+          safe={false}
+          line={
+            error ? (
+              <Text variant="note" tone="soft">
+                {error}
+              </Text>
+            ) : busy ? (
+              'writing it down…'
+            ) : undefined
+          }
+          cancel={{
+            label: 'edit first',
+            disabled: !ready,
+            onPress: () => {
+              if (grams !== null && macros) onEditFirst(grams, macros);
+            },
+          }}
+          primary={{
+            label: error ? 'try again' : 'add to today',
+            disabled: !ready,
+            onPress: () => {
+              if (grams !== null && macros) onAdd(grams, macros);
+            },
           }}
         />
-        <Button label="scan again" kind="quiet" onPress={onScanAgain} disabled={busy} />
-      </View>
+      )}
     </View>
   );
 }
 
-function Figure({ label, value, unit = '' }: { label: string; value?: number; unit?: string }) {
+function Figure({
+  label,
+  value,
+  unit = '',
+  kcal,
+}: {
+  label: string;
+  value?: number;
+  unit?: string;
+  kcal?: boolean;
+}) {
   const t = useTheme();
+  const text =
+    value === undefined ? '–' : kcal ? fmtKcal(value) : `${Math.round(value)}${unit ? ` ${unit}` : ''}`;
   return (
     <View style={{ flex: 1, gap: t.space.xs / 2 }}>
-      <Text variant="mono">{value === undefined ? '–' : `${Math.round(value)}${unit}`}</Text>
-      <Text variant="label" tone="faint">
+      <Text variant="mono">{text}</Text>
+      <Text variant="label" tone="faint" style={styles.lower}>
         {label}
       </Text>
     </View>
@@ -115,5 +195,8 @@ function Figure({ label, value, unit = '' }: { label: string; value?: number; un
 
 const styles = StyleSheet.create({
   sheet: { position: 'absolute', left: 0, right: 0, bottom: 0 },
+  rowTop: { flexDirection: 'row', alignItems: 'flex-start' },
   rowCenter: { flexDirection: 'row', alignItems: 'center' },
+  fill: { flex: 1 },
+  lower: { textTransform: 'lowercase' },
 });

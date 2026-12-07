@@ -12,6 +12,8 @@ export type CachedAnalysis = {
   photo_uris: string[];
   /** Storage paths, so a clarifying answer can re-run the analysis. */
   photo_paths: string[];
+  /** Where the photos came from; the camera may add more, a library pick already chose. */
+  photo_source?: 'camera' | 'library';
 };
 
 const cache = new Map<string, CachedAnalysis>();

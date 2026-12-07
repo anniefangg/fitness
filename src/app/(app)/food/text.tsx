@@ -1,19 +1,22 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { StyleSheet } from 'react-native';
 
-import { Button, Screen, Text, TextField } from '@/components';
+import { Breathing, Text, TextField } from '@/components';
+import { EntryBar } from '@/features/food/components/entry/EntryBar';
+import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { putAnalysis } from '@/features/food/components/log/analysisCache';
 import { aiItemToDraft } from '@/features/food/domain/nutrition';
+import { fmtLongDate } from '@/features/food/format';
 import { useFood } from '@/features/food/store';
-import { useTheme } from '@/theme';
+import { useToday } from '@/hooks/useToday';
 
 /**
  * Describe a meal in words. Also the fallback when a photo failed: then
  * ?mealId= carries the existing draft so nothing is created twice.
  */
 export default function DescribeMeal() {
-  const t = useTheme();
+  const today = useToday();
   const { mealId: existingMealId } = useLocalSearchParams<{ mealId?: string }>();
   const { createDraft, analyze } = useFood();
   const [text, setText] = useState('');
@@ -46,18 +49,31 @@ export default function DescribeMeal() {
   };
 
   return (
-    <Screen>
-      <KeyboardAvoidingView
-        style={[styles.fill, { gap: t.space.lg }]}
-        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      >
-        <View style={{ gap: t.space.xs }}>
-          <Text variant="label" tone="soft">
-            food
-          </Text>
-          <Text variant="display">describe it</Text>
-        </View>
-
+    <EntryPage
+      keyboard
+      eyebrow={fmtLongDate(today)}
+      title="describe it"
+      bar={
+        <EntryBar
+          line={
+            error ? (
+              <Text variant="note" tone="soft">
+                {error}
+              </Text>
+            ) : busy ? (
+              'working it out…'
+            ) : undefined
+          }
+          cancel={{ label: 'cancel', onPress: () => router.back(), disabled: busy }}
+          primary={{
+            label: error ? 'try again' : 'write it down',
+            onPress: submit,
+            disabled: !canSubmit,
+          }}
+        />
+      }
+    >
+      <Breathing active={busy}>
         <TextField
           multiline
           autoFocus
@@ -66,36 +82,13 @@ export default function DescribeMeal() {
           editable={!busy}
           placeholder="two eggs on sourdough with butter"
           accessibilityLabel="describe the meal"
-          style={{ minHeight: 140, textAlignVertical: 'top' }}
+          style={styles.field}
         />
-
-        <View style={styles.fill} />
-
-        <View style={{ gap: t.space.sm }}>
-          {busy ? (
-            <Text variant="caption" tone="soft" style={styles.center}>
-              working it out…
-            </Text>
-          ) : null}
-          {error ? (
-            <Text variant="note" tone="soft">
-              {error}
-            </Text>
-          ) : null}
-          <Button
-            label={error ? 'try again' : 'write it down'}
-            busy={busy}
-            disabled={!canSubmit}
-            onPress={submit}
-          />
-          <Button label="cancel" kind="quiet" onPress={() => router.back()} disabled={busy} />
-        </View>
-      </KeyboardAvoidingView>
-    </Screen>
+      </Breathing>
+    </EntryPage>
   );
 }
 
 const styles = StyleSheet.create({
-  fill: { flex: 1 },
-  center: { textAlign: 'center' },
+  field: { minHeight: 200, textAlignVertical: 'top' },
 });

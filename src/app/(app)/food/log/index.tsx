@@ -1,18 +1,20 @@
 /**
- * /food/log?mode=camera|library. Opens the picker on mount, uploads, analyses,
+ * /food/log?mode=camera|library&hint=label. Opens the picker on mount, uploads, analyses,
  * then hands off to /food/log/[mealId]. The screen itself is just the photo, breathing.
  */
 import * as ImagePicker from 'expo-image-picker';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useRef, useState } from 'react';
-import { View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
-import { Button, Screen, Text } from '@/components';
+import { Button, LinkLabel, Screen, Text } from '@/components';
 import { AnalyzingState } from '@/features/food/components/log/AnalyzingState';
 import { putAnalysis } from '@/features/food/components/log/analysisCache';
+import { LABEL_HINT, takePhoto } from '@/features/food/components/log/camera';
 import { aiItemToDraft } from '@/features/food/domain/nutrition';
 import { prepareForUpload } from '@/features/food/photo';
 import { useFood } from '@/features/food/store';
+import { useTheme } from '@/theme';
 
 type Mode = 'camera' | 'library';
 type Step =
@@ -30,8 +32,10 @@ const earliest = (photos: Prepared[]) =>
     .sort()[0] ?? null;
 
 export default function LogPhoto() {
-  const params = useLocalSearchParams<{ mode?: string }>();
+  const t = useTheme();
+  const params = useLocalSearchParams<{ mode?: string; hint?: string }>();
   const mode: Mode = params.mode === 'library' ? 'library' : 'camera';
+  const hint = params.hint === 'label' ? LABEL_HINT : undefined;
   const { createDraft, uploadPhoto, analyze, discardDraft } = useFood();
   const [step, setStep] = useState<Step>({ kind: 'picking' });
   const started = useRef(false);
@@ -40,14 +44,8 @@ export default function LogPhoto() {
 
   const pick = async (which: Mode): Promise<ImagePicker.ImagePickerAsset[] | 'denied' | null> => {
     if (which === 'camera') {
-      const perm = await ImagePicker.requestCameraPermissionsAsync();
-      if (!perm.granted) return 'denied';
-      const res = await ImagePicker.launchCameraAsync({
-        quality: 0.9,
-        exif: true,
-        allowsMultipleSelection: false,
-      });
-      return res.canceled ? null : res.assets;
+      const shot = await takePhoto();
+      return shot === 'denied' ? 'denied' : shot ? [shot] : null;
     }
     const res = await ImagePicker.launchImageLibraryAsync({
       mediaTypes: ['images'],
@@ -73,13 +71,14 @@ export default function LogPhoto() {
         paths.push(await uploadPhoto(mealId, photos[i].uri, i));
       }
       setStep({ kind: 'working', phase: 'writing', uri: first });
-      const res = await analyze({ meal_id: mealId, photo_paths: paths });
+      const res = await analyze({ meal_id: mealId, photo_paths: paths, hint });
       putAnalysis(mealId, {
         items: res.items.map((ai, i) => aiItemToDraft(ai, i)),
         meal_type_guess: res.meal_type_guess,
         clarifying_question: res.clarifying_question,
         photo_uris: photos.map((p) => p.uri),
         photo_paths: paths,
+        photo_source: mode,
       });
       router.replace(`/food/log/${mealId}`);
     } catch {
@@ -122,19 +121,20 @@ export default function LogPhoto() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  /** Let the plate go: drop the draft (and its photos) and return to today. */
   const discard = async () => {
     const id = draftId.current;
     try {
       if (id) await discardDraft(id);
     } finally {
-      router.back();
+      router.replace('/food');
     }
   };
 
   if (step.kind === 'working') {
     return (
       <Screen>
-        <AnalyzingState uri={step.uri} phase={step.phase} />
+        <AnalyzingState uri={step.uri} phase={step.phase} onCancel={() => void discard()} />
       </Screen>
     );
   }
@@ -142,10 +142,12 @@ export default function LogPhoto() {
   if (step.kind === 'denied') {
     return (
       <Screen>
-        <View style={{ flex: 1 }} />
+        <View style={styles.fill} />
         <Text variant="body">camera’s off for this app. you can turn it on in Settings.</Text>
-        <Button label="choose from library" onPress={() => start('library')} />
-        <Button label="not now" kind="quiet" onPress={() => router.back()} />
+        <View style={[styles.actions, { gap: t.space.md }]}>
+          <LinkLabel label="not now" tone="faint" onPress={() => router.back()} />
+          <Button label="choose from library" onPress={() => start('library')} />
+        </View>
       </Screen>
     );
   }
@@ -153,17 +155,18 @@ export default function LogPhoto() {
   if (step.kind === 'failed') {
     return (
       <Screen>
-        <View style={{ flex: 1 }} />
+        <View style={styles.fill} />
         <Text variant="body">couldn’t read that one. try again, or describe it?</Text>
-        <Button label="try again" onPress={run} />
-        <Button
-          label="describe it"
-          kind="quiet"
-          onPress={() =>
-            router.replace(step.mealId ? `/food/text?mealId=${step.mealId}` : '/food/text')
-          }
-        />
-        <Button label="discard" kind="quiet" onPress={discard} />
+        <View style={[styles.actions, { gap: t.space.md }]}>
+          <LinkLabel label="discard" tone="faint" onPress={() => void discard()} />
+          <LinkLabel
+            label="describe it"
+            onPress={() =>
+              router.replace(step.mealId ? `/food/text?mealId=${step.mealId}` : '/food/text')
+            }
+          />
+          <Button label="try again" onPress={() => void run()} />
+        </View>
       </Screen>
     );
   }
@@ -171,3 +174,8 @@ export default function LogPhoto() {
   // Picking: the system sheet is up; keep the page blank paper behind it.
   return <Screen>{null}</Screen>;
 }
+
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  actions: { flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end' },
+});

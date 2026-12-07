@@ -6,7 +6,7 @@ import { useTheme } from '@/theme';
 type Link = { label: string; onPress: () => void };
 
 type Props = {
-  /** Small lowercase line above the title, e.g. "sunday 7 december". */
+  /** The one eyebrow on the page: when, never what. "monday 7 december", "1–7 december". */
   eyebrow: string;
   title: string;
   links?: Link[];
@@ -14,13 +14,13 @@ type Props = {
   onLongPressTitle?: () => void;
 };
 
-/** The top of a food page: date, serif title, and a couple of quiet links. */
+/** The top of a food page: date, serif title, and at most a couple of quiet links. */
 export function TodayHeader({ eyebrow, title, links = [], onLongPressTitle }: Props) {
   const t = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between' }}>
       <View style={{ gap: t.space.xs, flexShrink: 1 }}>
-        <Text variant="label" tone="soft" style={{ textTransform: 'lowercase' }}>
+        <Text variant="label" tone="soft">
           {eyebrow}
         </Text>
         <Pressable onLongPress={onLongPressTitle} delayLongPress={700} accessibilityRole="header">

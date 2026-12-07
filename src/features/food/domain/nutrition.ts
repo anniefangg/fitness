@@ -32,37 +32,59 @@ export const newLocalId = (): string => {
     .slice(2, 8)}`;
 };
 
-/** Scale grams and macros from the item's current values. `scale` compounds. */
+type Base = NonNullable<DraftItem['base']>;
+
+const baseFrom = (m: Macros & { grams: number | null }): Base => ({
+  kcal: m.kcal,
+  protein_g: m.protein_g,
+  carbs_g: m.carbs_g,
+  fat_g: m.fat_g,
+  grams: m.grams,
+});
+
+/** The portion an item scales from: its frozen base, else the item itself (frozen from now on). */
+const baseOf = (item: DraftItem): Base => item.base ?? baseFrom(item);
+
+/**
+ * Scale grams and macros to `factor` times the item's base. Absolute, not
+ * compounding: ½ then 2× lands back on the base numbers, and `scale` is `factor`.
+ */
 export const scaleItem = (item: DraftItem, factor: number): DraftItem => {
-  const macros = mulMacros(item, factor);
+  const base = baseOf(item);
   return {
     ...item,
-    ...macros,
-    grams: item.grams == null ? null : round1(item.grams * factor),
-    scale: item.scale * factor,
+    ...mulMacros(base, factor),
+    grams: base.grams == null ? null : round1(base.grams * factor),
+    scale: factor,
+    base,
   };
 };
 
 /**
- * Set an absolute gram weight, rescaling macros proportionally. When the
- * current grams are missing or 0 we fall back to the AI's per-gram values;
- * with nothing to scale from, macros are left as they are.
+ * Set an absolute gram weight, rescaling macros proportionally from the base.
+ * A base without grams falls back to the item's current grams, then the AI's
+ * per-gram values; with nothing to scale from, macros are left as they are.
  */
 export const setGrams = (item: DraftItem, grams: number): DraftItem => {
   const target = Math.max(0, grams);
-  const base =
-    item.grams && item.grams > 0
-      ? { grams: item.grams, macros: item as Macros }
-      : item.ai_original && item.ai_original.grams > 0
-        ? { grams: item.ai_original.grams, macros: item.ai_original as Macros }
-        : null;
-  if (!base) return { ...item, grams: round1(target) };
-  const factor = target / base.grams;
-  const scale =
-    item.ai_original && item.ai_original.grams > 0
-      ? round1(target / item.ai_original.grams)
-      : round1(item.scale * factor);
-  return { ...item, ...mulMacros(base.macros, factor), grams: round1(target), scale };
+  const frozen = baseOf(item);
+  const from: Base | null =
+    frozen.grams && frozen.grams > 0
+      ? frozen
+      : item.grams && item.grams > 0
+        ? baseFrom(item)
+        : item.ai_original && item.ai_original.grams > 0
+          ? baseFrom(item.ai_original)
+          : null;
+  if (!from) return { ...item, grams: round1(target), base: frozen };
+  const factor = target / (from.grams as number);
+  return {
+    ...item,
+    ...mulMacros(from, factor),
+    grams: round1(target),
+    scale: round1(factor),
+    base: from,
+  };
 };
 
 export const sumMacros = (items: readonly Macros[]): Macros =>
@@ -97,59 +119,64 @@ const QUICK_ADDS: Record<'oil' | 'butter', Record<'tsp' | 'tbsp', QuickAdd>> = {
 /** The "add a splash of oil / knob of butter" chip, as a manual medium-confidence item. */
 export const oilQuickAdd = (kind: 'oil' | 'butter', amount: 'tsp' | 'tbsp'): DraftItem => {
   const q = QUICK_ADDS[kind][amount];
+  const macros: Macros = { kcal: q.kcal, protein_g: 0, carbs_g: 0, fat_g: q.fat_g };
   return {
     local_id: newLocalId(),
     name: q.name,
     portion_desc: `1 ${amount}`,
     grams: q.grams,
-    kcal: q.kcal,
-    protein_g: 0,
-    carbs_g: 0,
-    fat_g: q.fat_g,
+    ...macros,
     confidence: 'medium',
     item_source: 'manual',
     barcode: null,
     ai_original: null,
     scale: 1,
+    base: { ...macros, grams: q.grams },
   };
 };
 
-/** Turn an AI estimate into an editable draft, keeping the untouched original. */
-export const aiItemToDraft = (ai: AiItem, position: number): DraftItem => ({
-  local_id: `${newLocalId()}-${position}`,
-  name: ai.name,
-  portion_desc: ai.portion_desc,
-  grams: ai.grams,
-  kcal: Math.round(ai.kcal),
-  protein_g: round1(ai.protein_g),
-  carbs_g: round1(ai.carbs_g),
-  fat_g: round1(ai.fat_g),
-  confidence: ai.confidence,
-  item_source: 'ai',
-  barcode: null,
-  ai_original: { ...ai },
-  scale: 1,
-});
+/** Turn an AI estimate into an editable draft, keeping the untouched original as the base. */
+export const aiItemToDraft = (ai: AiItem, position: number): DraftItem => {
+  const macros = roundMacros(ai);
+  return {
+    local_id: `${newLocalId()}-${position}`,
+    name: ai.name,
+    portion_desc: ai.portion_desc,
+    grams: ai.grams,
+    ...macros,
+    confidence: ai.confidence,
+    item_source: 'ai',
+    barcode: null,
+    ai_original: { ...ai },
+    scale: 1,
+    base: { ...macros, grams: ai.grams },
+  };
+};
 
-/** A saved row back into a draft for editing. The row id becomes the local id. */
-export const draftFromRow = (row: MealItemRow): DraftItem => ({
-  local_id: row.id,
-  name: row.name,
-  portion_desc: row.portion_desc,
-  grams: row.grams,
-  kcal: row.kcal,
-  protein_g: row.protein_g,
-  carbs_g: row.carbs_g,
-  fat_g: row.fat_g,
-  confidence: row.confidence,
-  item_source: row.item_source,
-  barcode: row.barcode,
-  ai_original: row.ai_original,
-  scale:
-    row.ai_original && row.ai_original.grams > 0 && row.grams != null
-      ? round1(row.grams / row.ai_original.grams)
-      : 1,
-});
+/**
+ * A saved row back into a draft for editing. The row id becomes the local id.
+ * An AI item keeps the AI estimate as its base (so the chips show the portion
+ * it was saved at); anything else scales from the row as loaded.
+ */
+export const draftFromRow = (row: MealItemRow): DraftItem => {
+  const ai = row.ai_original && row.ai_original.grams > 0 ? row.ai_original : null;
+  return {
+    local_id: row.id,
+    name: row.name,
+    portion_desc: row.portion_desc,
+    grams: row.grams,
+    kcal: row.kcal,
+    protein_g: row.protein_g,
+    carbs_g: row.carbs_g,
+    fat_g: row.fat_g,
+    confidence: row.confidence,
+    item_source: row.item_source,
+    barcode: row.barcode,
+    ai_original: row.ai_original,
+    scale: ai && row.grams != null ? round1(row.grams / ai.grams) : 1,
+    base: ai ? { ...roundMacros(ai), grams: ai.grams } : baseFrom(row),
+  };
+};
 
 /** A blank manual item for the "add something" row. */
 export const manualItem = (
@@ -168,4 +195,5 @@ export const manualItem = (
   barcode: opts.barcode ?? null,
   ai_original: null,
   scale: 1,
+  base: { ...roundMacros(macros), grams },
 });

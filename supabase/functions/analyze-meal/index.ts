@@ -103,20 +103,29 @@ Deno.serve(async (req) => {
   if (mealError) return json(500, { error: 'database' });
   if (!meal) return json(404, { error: 'meal_not_found' });
 
-  // Daily cap, counted per user in their local day.
+  // Fetch the photos (in parallel) before touching the daily cap, so a missing or
+  // unreadable photo costs the user nothing.
+  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
+  const downloads = await Promise.all(
+    photo_paths.map(async (path): Promise<Photo | 'photo_not_found' | 'unsupported_photo_type'> => {
+      const { data: blob, error } = await admin.storage.from(BUCKET).download(path);
+      if (error || !blob) return 'photo_not_found';
+      const media_type = mediaTypeFor(path, blob.type);
+      if (!media_type) return 'unsupported_photo_type';
+      return { media_type, data: encodeBase64(await blob.arrayBuffer()) };
+    }),
+  );
+  if (downloads.includes('photo_not_found')) return json(404, { error: 'photo_not_found' });
+  if (downloads.includes('unsupported_photo_type')) {
+    return json(415, { error: 'unsupported_photo_type' });
+  }
+  const photos = downloads.filter((d): d is Photo => typeof d !== 'string');
+
+  // Daily cap, counted per user in their local day. Only now: everything the call
+  // needs is in hand, so a counted call is one that actually reaches the model.
   const { data: allowed, error: capError } = await supabase.rpc('food_ai_call_allowed');
   if (capError) return json(500, { error: 'database' });
   if (allowed !== true) return json(429, { error: 'daily_cap' });
-
-  const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
-  const photos: Photo[] = [];
-  for (const path of photo_paths) {
-    const { data: blob, error } = await admin.storage.from(BUCKET).download(path);
-    if (error || !blob) return json(404, { error: 'photo_not_found' });
-    const media_type = mediaTypeFor(path, blob.type);
-    if (!media_type) return json(415, { error: 'unsupported_photo_type' });
-    photos.push({ media_type, data: encodeBase64(await blob.arrayBuffer()) });
-  }
 
   try {
     const result = await analyzeMeal(anthropic, model, { photos, text, hint });

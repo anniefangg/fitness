@@ -1,10 +1,12 @@
-export { Button } from './Button';
+export { Breathing } from './Breathing';
+export { Button, STROKE } from './Button';
 export { Card } from './Card';
-export { Chips } from './Chips';
+export { Chip, ChipRow, Chips } from './Chips';
 export { ConfirmButton } from './ConfirmButton';
-export { Hairline } from './Hairline';
+export { HAIRLINE_HEIGHT, Hairline, Rule } from './Hairline';
 export { LinkLabel } from './LinkLabel';
 export { Screen } from './Screen';
 export { TabBar } from './Tabs';
 export { Text } from './Text';
 export { TextField } from './TextField';
+export { type LabelCase, useVoice, Voice } from './Voice';
