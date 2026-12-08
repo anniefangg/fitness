@@ -104,7 +104,7 @@ Before/after, one sentence each. Today: a number-first summary with a monogram t
 | 3 | bf0c51d | 8.0 | 9.0 | 8 / 2 |
 | 4 | b1014a5 | 8.7 | 9.4 | 0 / 1 |
 | 5 | 55ef3f7 | 9.1 | 9.56 | 0 / 0 |
-| 6 | 3833633 | <!-- ROUND6 --> | | |
+| 6 | 39cbfc6 | **9.5** | **9.78** | 0 / 0 |
 
 The bar (`QUALITY_BAR.md`) is two independent reviewers ≥ 9.5 in the same round with no must-fix items. UX reached it in round 5; design was 0.4 short, with the critic naming the pill-opens-a-sheet flow as the ceiling on logging speed. Round 6 addresses exactly that.
 

@@ -12,4 +12,4 @@ Target: two independent reviewers ≥ 9.5 in the same round, no must-fix items. 
 | 4 | b1014a5 | 8.7 | 9.4 | 0 / 1 | First empty design must-fix list. Left: title column still narrow on photo days (direction change → time as caption), dock "today" pops instead of navigating, week page sparse. |
 | 5 | 55ef3f7 | — | — | — | One DiaryRow (time as caption), docks navigate instead of pop, week kcal under letters, describe field is the page, dirty-aware save. |
 | 5 | 55ef3f7 | 9.1 | 9.56 | 0 / 0 | UX at the bar. Design: relog kcal caption misplaced, draft row not a DiaryRow, a fourth mono size, logging speed capped by the sheet. |
-| 6 | 3833633 | — | — | — | Pill photographs directly (long-press / "other ways" for the sheet), draft is a DiaryRow, week chart anchored low, kcal caption gone, one mono rule, VoiceOver and loading fixes. |
+| 6 | 39cbfc6 | **9.5** | **9.78** | 0 / 0 | Pill photographs directly (long-press / "other ways" for the sheet), draft is a DiaryRow, week chart anchored low, kcal caption gone, one mono rule, VoiceOver and loading fixes. **Both critics ≥ 9.5 with empty must-fix lists: the bar in QUALITY_BAR.md is met.** |
