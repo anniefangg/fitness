@@ -14,7 +14,7 @@ const ROWS: Row[] = [
     label: 'choose from library',
     go: () => router.push({ pathname: '/food/log', params: { mode: 'library' } }),
   },
-  { label: 'recent & favourites', go: () => router.push('/food/relog') },
+  { label: 'log it again', go: () => router.push('/food/relog') },
   { label: 'describe it', go: () => router.push('/food/text') },
   { label: 'scan a barcode', go: () => router.push('/food/scan') },
 ];

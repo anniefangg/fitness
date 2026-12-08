@@ -32,6 +32,7 @@ export default function FoodWeek() {
   const [contentH, setContentH] = useState(0);
   const [headerH, setHeaderH] = useState(0);
   const [dockH, setDockH] = useState<number>(DOCK_HEIGHT);
+  const [chartNeedH, setChartNeedH] = useState(0);
 
   useEffect(() => {
     if (!loaded) load().catch(() => {});
@@ -52,6 +53,8 @@ export default function FoodWeek() {
   // the bottom; when there is less room than the chart needs, it simply takes its own height.
   const available =
     viewportH > 0 && headerH > 0 ? viewportH - pad - headerH - pad - (dockH + pad) : 0;
+  // The gap above the strokes is a measure, not a remainder: at most two xxl of air.
+  const anchored = chartNeedH > 0 ? Math.min(available, chartNeedH + t.space.xxl * 2) : 0;
   const overflows = viewportH > 0 && contentH > viewportH + 1;
 
   return (
@@ -93,9 +96,11 @@ export default function FoodWeek() {
           ) : null}
         </View>
 
-        <View style={[styles.chartBlock, { minHeight: Math.max(0, available), gap: pad }]}>
-          <WeekChart days={week.days} target={goals.kcal} today={today} onPressDay={openDay} />
-          <MacroSplit split={week.split} />
+        <View style={[styles.chartBlock, { minHeight: Math.max(0, anchored) }]}>
+          <View style={{ gap: pad }} onLayout={(e) => setChartNeedH(e.nativeEvent.layout.height)}>
+            <WeekChart days={week.days} target={goals.kcal} today={today} onPressDay={openDay} />
+            <MacroSplit split={week.split} />
+          </View>
         </View>
       </ScrollView>
 
