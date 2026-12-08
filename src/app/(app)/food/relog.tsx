@@ -3,7 +3,8 @@ import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 
-import { Breathing, Button, EntryBar, LinkLabel, Rule, Text } from '@/components';
+import { Button, EntryBar, LinkLabel, Rule, Text } from '@/components';
+import { LoadingRows } from '@/features/food/components/EmptyDay';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { FavouriteRow } from '@/features/food/components/entry/FavouriteRow';
 import { RecentMealRow } from '@/features/food/components/entry/RecentMealRow';
@@ -145,23 +146,13 @@ export default function Relog() {
       }
     >
       <View style={{ gap: t.space.sm }}>
-        <View style={[styles.sectionRow, { gap: t.space.sm }]}>
-          <Text variant="label" tone="soft">
-            favourites
-          </Text>
-          {/* The unit sits over the kcal column, not over the thumb slot when one is reserved. */}
-          <Text
-            variant="caption"
-            tone="soft"
-            style={[
-              styles.kcalCaption,
-              { width: t.size.kcalColumn + (hasPhotos ? t.size.thumb + t.space.md : 0) },
-            ]}
-          >
-            kcal
-          </Text>
-        </View>
-        {saved.length === 0 ? (
+        {/* No unit over the column: a number beside a meal in this journal needs no header. */}
+        <Text variant="label" tone="soft">
+          favourites
+        </Text>
+        {!loaded ? (
+          <LoadingRows />
+        ) : saved.length === 0 ? (
           <Text variant="note" tone="soft">
             nothing saved yet. any meal can be kept as a favourite from its page.
           </Text>
@@ -240,35 +231,6 @@ export default function Relog() {
   );
 }
 
-/** Two faint diary lines breathing while the journal is fetched, in the row's own geometry. */
-function LoadingRows() {
-  const t = useTheme();
-  const block = (w: number | `${number}%`) => ({
-    width: w,
-    height: t.space.md,
-    borderRadius: t.radius.sm,
-    backgroundColor: t.color.paperSunken,
-  });
-  return (
-    <Breathing>
-      <View accessibilityLabel="fetching recent meals" style={{ gap: t.space.lg }}>
-        {[0, 1].map((i) => (
-          <View key={i} style={[styles.loadingRow, { gap: t.space.md }]}>
-            <View style={styles.fill}>
-              <View style={block(i === 0 ? '70%' : '55%')} />
-            </View>
-            <View style={block(t.space.xl)} />
-          </View>
-        ))}
-      </View>
-    </Breathing>
-  );
-}
-
 const styles = StyleSheet.create({
-  sectionRow: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between' },
-  kcalCaption: { textAlign: 'right' },
-  loadingRow: { flexDirection: 'row', alignItems: 'center' },
-  fill: { flex: 1 },
   off: { opacity: 0.4 },
 });

@@ -109,7 +109,15 @@ export const type = {
   note: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 22 },
   label: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 },
   mono: { fontFamily: fonts.mono, fontSize: 14, lineHeight: 20 },
-  /** The one link face: every LinkLabel (dock, bar, "change", portions, quick adds) is mono 13. */
+  /**
+   * The mono rule, three sizes with a reason each:
+   * - `mono` 14 is a statement in the body: "eaten at 1:05 pm · change", "62 / 120 g", a kcal.
+   * - `link` 13 is a link or a subordinate line: every LinkLabel (dock, bar, "change",
+   *   portions, quick adds), a diary caption under its title, the week's kcal under a letter.
+   * - `label` 12 is a tracked label ("protein", "still open", a day letter) and is never
+   *   untracked: a number that will not fit at 12 tracked is set in `link`, not in a
+   *   zero-tracked label.
+   */
   link: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 18 },
   /** Big quiet numbers (today's kcal, weekly average). Serif, not mono, so it reads as prose; the same weight as `display` so the number never looks lighter than its title. */
   figure: { fontFamily: fonts.serifMedium, fontSize: 44, lineHeight: 48 },

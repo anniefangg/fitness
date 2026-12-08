@@ -8,6 +8,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, EntryBar, LinkLabel, LinkRow, Text, TextField } from '@/components';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
+import { goToday } from '@/features/food/components/nav';
 import { EditorSkeleton } from '@/features/food/components/log/EditorSkeleton';
 import { MealEditor } from '@/features/food/components/log/MealEditor';
 import { useArmed } from '@/features/food/components/log/useArmed';
@@ -63,7 +64,7 @@ export default function MealDetail() {
         bar={
           <EntryBar
             primary={
-              <Button size="pill" label="today" onPress={() => router.dismissTo('/food')} />
+              <Button size="pill" label="today" onPress={goToday} />
             }
           />
         }

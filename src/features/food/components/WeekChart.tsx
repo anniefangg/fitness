@@ -44,7 +44,8 @@ const barPath = (x: number, top: number, w: number, bottom: number) => {
  * the bars across the full width. A blank day is just its letter. Under each letter the
  * day's kcal, said once (the figure above is an average, not a repeat); blank when
  * nothing was written. Today's bar and letter are in ink, the other letters `soft`: they
- * are the links. The columns and the 44pt-tall letter blocks both open that day's page.
+ * are the links. The columns and the 44pt-tall letter blocks both open that day's page;
+ * only the letter blocks are read aloud, so a day is one stop, not two.
  */
 export function WeekChart({ days, target, today, onPressDay }: Props) {
   const t = useTheme();
@@ -86,7 +87,13 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
           </Svg>
         ) : null}
         {onPressDay ? (
-          <View style={{ position: 'absolute', inset: 0, flexDirection: 'row' }}>
+          // The tall targets for the thumb only: the letter row is the one path a screen
+          // reader walks, so each day is said once, not twice.
+          <View
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants"
+            style={{ position: 'absolute', inset: 0, flexDirection: 'row' }}
+          >
             {days.map((d) => (
               <Pressable
                 key={d.day}
@@ -108,8 +115,8 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
               <Text variant="label" tone={isToday ? 'ink' : 'soft'}>
                 {dayLetter(d.day)}
               </Text>
-              {/* Mono 12 without the label's tracking: "2,151" has to sit in a 49pt column. */}
-              <Text variant="label" tone="soft" numberOfLines={1} style={{ letterSpacing: 0 }}>
+              {/* The subordinate line under its letter, in the link face: "2,151" sits inside a 49pt column. */}
+              <Text variant="link" tone="soft" numberOfLines={1}>
                 {d.meal_count > 0 ? fmtKcal(d.kcal) : ' '}
               </Text>
             </View>
@@ -117,7 +124,7 @@ export function WeekChart({ days, target, today, onPressDay }: Props) {
           return onPressDay ? (
             <Pressable
               key={d.day}
-              accessibilityRole="link"
+              accessibilityRole="button"
               accessibilityLabel={dayLabel(d)}
               onPress={() => onPressDay(d.day)}
               style={({ pressed }) => ({

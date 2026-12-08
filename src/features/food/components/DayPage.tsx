@@ -1,19 +1,25 @@
 import { router } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LinkLabel, LinkRow, Rule, Text } from '@/components';
 import { deviceTimeZone, formatTime } from '@/features/food/domain/day';
-import { daySummary, mealDay, mealKcal, mealTitleShort } from '@/features/food/domain/summary';
+import {
+  daySummary,
+  mealDay,
+  mealKcal,
+  mealTitleShort,
+  weekSummary,
+} from '@/features/food/domain/summary';
 import type { Meal } from '@/features/food/domain/types';
 import { useFood } from '@/features/food/store';
 import { useTheme } from '@/theme';
 
 import { fmtKcal, fmtLongDate } from '../format';
-import { DiaryRow, Thumb } from './DiaryRow';
+import { DiaryRow } from './DiaryRow';
 import { EmptyDay, LoadingRows } from './EmptyDay';
-import { Dock, DOCK_HEIGHT, LogButton } from './LogButton';
+import { Dock, DOCK_HEIGHT, LogButton, LogSheet } from './LogButton';
 import { MacroRow } from './MacroRow';
 import { goToday, goWeek } from './nav';
 import { TodayHeader } from './TodayHeader';
@@ -21,23 +27,33 @@ import { TodayHeader } from './TodayHeader';
 /** The device zone, read once outside render. */
 const TZ = deviceTimeZone();
 
-/** How long "let it go" stays armed before it relaxes. */
-const ARM_MS = 4000;
-
 type Props = {
   /** YYYY-MM-DD, the page's day. */
   day: string;
   today: string;
 };
 
+/** What a still-open draft is called on the page: what was started, not what it weighs. */
+const draftTitle = (d: Meal) => {
+  const kind = d.photo_paths.length > 0 ? 'photo' : d.source === 'barcode' ? 'barcode' : 'note';
+  return `a ${kind}, not written up yet`;
+};
+
 /**
- * One day of the journal. Today carries the log pill and any still-open drafts; a past
- * day is the same page titled by its full date, with "today · week" in the dock.
+ * One day of the journal. Today carries the log pill, any still-open drafts and one line
+ * about the week; a past day is the same page titled by its full date, with
+ * "today · week" in the dock.
  */
 export function DayPage({ day, today }: Props) {
   const t = useTheme();
   const isToday = day === today;
   const { meals, goals, loaded, error, load } = useFood();
+  const [sheetOpen, setSheetOpen] = useState(false);
+  // The dock's edge is drawn only while the page scrolls under it.
+  const [viewportH, setViewportH] = useState(0);
+  const [contentH, setContentH] = useState(0);
+  const [dockH, setDockH] = useState<number>(DOCK_HEIGHT);
+  const overflows = viewportH > 0 && contentH > viewportH + 1;
 
   useEffect(() => {
     if (!loaded) load().catch(() => {});
@@ -55,8 +71,13 @@ export function DayPage({ day, today }: Props) {
     () => (isToday ? meals.filter((m) => m.status === 'draft') : []),
     [meals, isToday],
   );
-  /** The thumb slot is reserved per list: only when some meal on this day has a photo. */
-  const hasPhotos = daysMeals.some((m) => m.photo_paths.length > 0);
+  /** Today only: the week's average, for the one line at the end of the page. */
+  const week = useMemo(
+    () => (isToday ? weekSummary(meals, today, TZ) : null),
+    [isToday, meals, today],
+  );
+  /** The thumb slot is reserved per list: only when some meal or draft on this day has a photo. */
+  const hasPhotos = [...daysMeals, ...drafts].some((m) => m.photo_paths.length > 0);
 
   return (
     <SafeAreaView
@@ -64,10 +85,12 @@ export function DayPage({ day, today }: Props) {
       style={[styles.fill, { backgroundColor: t.color.paper }]}
     >
       <ScrollView
+        onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+        onContentSizeChange={(_, h) => setContentH(h)}
         contentContainerStyle={{
           padding: t.space.lg,
           gap: t.space.xl,
-          paddingBottom: DOCK_HEIGHT + t.space.lg,
+          paddingBottom: dockH + t.space.lg,
         }}
       >
         {isToday ? (
@@ -128,19 +151,39 @@ export function DayPage({ day, today }: Props) {
             <Text variant="label" tone="soft" style={{ paddingTop: t.space.sm }}>
               still open
             </Text>
-            {drafts.map((d) => (
-              <DraftRow key={d.id} draft={d} />
-            ))}
+            <View>
+              {drafts.map((d, i) => (
+                <View key={d.id}>
+                  {i > 0 ? <Rule /> : null}
+                  {/* The same row as a meal, with no number yet; "let it go" waits in the editor's bar. */}
+                  <DiaryRow
+                    title={draftTitle(d)}
+                    caption={formatTime(d.eaten_at, TZ)}
+                    kcal={null}
+                    thumb={hasPhotos ? (d.photo_paths[0] ?? null) : 'none'}
+                    accessibilityHint="opens it to finish"
+                    onPress={() => router.push(`/food/log/${d.id}`)}
+                  />
+                </View>
+              ))}
+            </View>
           </View>
+        ) : null}
+
+        {week && week.loggedDays > 0 ? (
+          <WeekLine average={week.average.kcal} />
         ) : null}
       </ScrollView>
 
       <Dock
+        edge={overflows}
+        onHeight={setDockH}
         links={
           isToday ? (
+            // "targets" lives on the week page: three links do not fit beside the pill at 390pt.
             <LinkRow>
               <LinkLabel label="week" onPress={goWeek} />
-              <LinkLabel label="targets" onPress={() => router.push('/food/goals')} />
+              <LinkLabel label="other ways" onPress={() => setSheetOpen(true)} />
             </LinkRow>
           ) : (
             <LinkRow>
@@ -149,70 +192,45 @@ export function DayPage({ day, today }: Props) {
             </LinkRow>
           )
         }
-        primary={isToday ? <LogButton /> : undefined}
+        primary={isToday ? <LogButton onLongPress={() => setSheetOpen(true)} /> : undefined}
       />
+
+      {isToday ? <LogSheet open={sheetOpen} onClose={() => setSheetOpen(false)} /> : null}
     </SafeAreaView>
   );
 }
 
 /**
- * A draft that was started and not written up: the photo if there is one, centred on a
- * one-line caption ("photo · 4:42 pm", the same mono 13 as every diary caption) and two
- * quiet links beneath it. "let it go" is two taps: the first arms it for four seconds,
- * the second discards. If that fails the row stays and says so.
+ * The one line Today says about the week, at the end of the flow: "this week · 1,443 a
+ * day", in the link face, soft, and a door to the week page. Not drawn when nothing is
+ * written this week yet.
  */
-function DraftRow({ draft }: { draft: Meal }) {
+function WeekLine({ average }: { average: number }) {
   const t = useTheme();
-  const discardDraft = useFood((s) => s.discardDraft);
-  const [armed, setArmed] = useState(false);
-  const [note, setNote] = useState<string | null>(null);
-  const photo = draft.photo_paths[0];
-  const kind = photo ? 'photo' : draft.source === 'barcode' ? 'barcode' : 'note';
-  const when = formatTime(draft.eaten_at, TZ);
-
-  useEffect(() => {
-    if (!armed) return;
-    const timer = setTimeout(() => setArmed(false), ARM_MS);
-    return () => clearTimeout(timer);
-  }, [armed]);
-
-  const letGo = () => {
-    if (!armed) {
-      setArmed(true);
-      return;
-    }
-    setArmed(false);
-    setNote(null);
-    discardDraft(draft.id).catch(() => setNote('couldn’t let that one go just now.'));
-  };
-
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'center', gap: t.space.md }}>
-      {photo ? <Thumb path={photo} /> : null}
-      <View style={{ flex: 1 }}>
-        <Text variant="link" tone="soft" numberOfLines={1}>
-          {kind}
-          <Text variant="link" tone="faint">
-            {' · '}
-          </Text>
-          {when}
+    <Pressable
+      accessibilityRole="link"
+      accessibilityLabel={`this week, ${fmtKcal(average)} kcal a day on average`}
+      accessibilityHint="opens the week"
+      onPress={goWeek}
+      hitSlop={{ top: t.space.sm, bottom: t.space.sm, left: 0, right: 0 }}
+      style={({ pressed }) => [
+        styles.weekLine,
+        { minHeight: t.size.row, opacity: pressed ? 0.6 : 1 },
+      ]}
+    >
+      <Text variant="link" tone="soft" numberOfLines={1}>
+        this week
+        <Text variant="link" tone="faint">
+          {' · '}
         </Text>
-        {note ? (
-          <Text variant="note" tone="soft" numberOfLines={1}>
-            {note}
-          </Text>
-        ) : null}
-        <LinkRow>
-          <LinkLabel
-            label="finish"
-            tone="ink"
-            onPress={() => router.push(`/food/log/${draft.id}`)}
-          />
-          <LinkLabel label={armed ? 'tap again to let it go' : 'let it go'} onPress={letGo} />
-        </LinkRow>
-      </View>
-    </View>
+        {fmtKcal(average)} a day
+      </Text>
+    </Pressable>
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  weekLine: { justifyContent: 'center', alignSelf: 'flex-start' },
+});

@@ -8,6 +8,7 @@ import { useEffect, useRef, useState } from 'react';
 
 import { Button, EntryBar, LinkLabel, Text } from '@/components';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
+import { goToday } from '@/features/food/components/nav';
 import { AnalyzingState } from '@/features/food/components/log/AnalyzingState';
 import {
   type CachedAnalysis,
@@ -93,7 +94,7 @@ export default function LogResults() {
         bar={
           <EntryBar
             primary={
-              <Button size="pill" label="today" onPress={() => router.dismissTo('/food')} />
+              <Button size="pill" label="today" onPress={goToday} />
             }
           />
         }

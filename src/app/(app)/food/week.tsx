@@ -1,5 +1,5 @@
 import { router } from 'expo-router';
-import { useEffect, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
@@ -20,12 +20,18 @@ const TZ = deviceTimeZone();
 /**
  * The week: a figure, seven strokes and the macro split. The chart is the navigation
  * (each column and day letter opens that day, with the day's kcal under its letter), so
- * there is no list of days beneath it.
+ * there is no list of days beneath it. The chart block sits at the foot of the page,
+ * above the dock, so the letters land where the thumb is; on a short screen it keeps
+ * its gap from the headline and the page scrolls.
  */
 export default function FoodWeek() {
   const t = useTheme();
   const today = useToday();
   const { meals, goals, loaded, error, load } = useFood();
+  const [viewportH, setViewportH] = useState(0);
+  const [contentH, setContentH] = useState(0);
+  const [headerH, setHeaderH] = useState(0);
+  const [dockH, setDockH] = useState<number>(DOCK_HEIGHT);
 
   useEffect(() => {
     if (!loaded) load().catch(() => {});
@@ -40,46 +46,62 @@ export default function FoodWeek() {
     else goDay(day);
   };
 
+  const pad = t.space.lg;
+  // The room under the headline: the viewport less the page's top padding, the headline
+  // block, the gap beneath it and the dock's reservation. The chart block fills it from
+  // the bottom; when there is less room than the chart needs, it simply takes its own height.
+  const available =
+    viewportH > 0 && headerH > 0 ? viewportH - pad - headerH - pad - (dockH + pad) : 0;
+  const overflows = viewportH > 0 && contentH > viewportH + 1;
+
   return (
     <SafeAreaView
       edges={['top', 'left', 'right']}
       style={[styles.fill, { backgroundColor: t.color.paper }]}
     >
       <ScrollView
+        onLayout={(e) => setViewportH(e.nativeEvent.layout.height)}
+        onContentSizeChange={(_, h) => setContentH(h)}
         contentContainerStyle={{
-          padding: t.space.lg,
-          gap: t.space.lg,
-          paddingBottom: DOCK_HEIGHT + t.space.lg,
+          padding: pad,
+          gap: pad,
+          paddingBottom: dockH + pad,
         }}
       >
-        <TodayHeader eyebrow={fmtSpan(first, last)} title="this week" />
+        <View onLayout={(e) => setHeaderH(e.nativeEvent.layout.height)} style={{ gap: pad }}>
+          <TodayHeader eyebrow={fmtSpan(first, last)} title="this week" />
 
-        <Breathing active={!loaded}>
-          <View style={{ gap: t.space.xs }}>
-            <Text variant="figure">{week.loggedDays > 0 ? fmtKcal(week.average.kcal) : '–'}</Text>
-            <Text variant="caption" tone="soft">
-              {week.loggedDays > 0
-                ? `a day, on average · ${fmtCount(week.loggedDays, 'day')} written`
-                : error
-                  ? 'the week couldn’t be read'
-                  : 'nothing written this week yet'}
+          <Breathing active={!loaded}>
+            <View style={{ gap: t.space.xs }}>
+              <Text variant="figure">
+                {week.loggedDays > 0 ? fmtKcal(week.average.kcal) : '–'}
+              </Text>
+              <Text variant="caption" tone="soft">
+                {week.loggedDays > 0
+                  ? `a day, on average · ${fmtCount(week.loggedDays, 'day')} written`
+                  : error
+                    ? 'the week couldn’t be read'
+                    : 'nothing written this week yet'}
+              </Text>
+            </View>
+          </Breathing>
+
+          {error ? (
+            <Text variant="note" tone="soft">
+              {error}
             </Text>
-          </View>
-        </Breathing>
+          ) : null}
+        </View>
 
-        {error ? (
-          <Text variant="note" tone="soft">
-            {error}
-          </Text>
-        ) : null}
-
-        <View style={{ gap: t.space.lg }}>
+        <View style={[styles.chartBlock, { minHeight: Math.max(0, available), gap: pad }]}>
           <WeekChart days={week.days} target={goals.kcal} today={today} onPressDay={openDay} />
           <MacroSplit split={week.split} />
         </View>
       </ScrollView>
 
       <Dock
+        edge={overflows}
+        onHeight={setDockH}
         links={
           <LinkRow>
             <LinkLabel label="today" onPress={goToday} />
@@ -91,4 +113,7 @@ export default function FoodWeek() {
   );
 }
 
-const styles = StyleSheet.create({ fill: { flex: 1 } });
+const styles = StyleSheet.create({
+  fill: { flex: 1 },
+  chartBlock: { justifyContent: 'flex-end' },
+});

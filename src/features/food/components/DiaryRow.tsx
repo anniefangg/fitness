@@ -65,7 +65,8 @@ type Props = {
    * label on re-log ("yesterday"); nothing for a favourite.
    */
   caption?: string;
-  kcal: number;
+  /** `null` draws an empty cell of the kcal column's width: a draft has no number yet. */
+  kcal: number | null;
   thumb: ThumbSlot;
   onPress: () => void;
   onLongPress?: () => void;
@@ -80,10 +81,12 @@ type Props = {
 };
 
 /**
- * The one diary row, shared by Today, past days and Re-log: title over its caption (the
- * widest thing on the page, ~218pt with a thumb), the kcal right-aligned in a fixed
- * `size.kcalColumn`, then the per-list thumb slot. No time column: the time is the
- * caption. The unit is said once per page, never on the row; dividers belong to the list.
+ * The one diary row, shared by Today (meals and still-open drafts), past days and Re-log:
+ * title over its caption (the widest thing on the page, ~218pt with a thumb), the kcal
+ * right-aligned in a fixed `size.kcalColumn` (an empty cell for a draft), then the
+ * per-list thumb slot. No time column: the time is the caption. The unit is never said
+ * on the row, and not as a column header either: "446" beside a meal in a calorie journal
+ * needs no caption. Dividers belong to the list.
  */
 export function DiaryRow({
   title,
@@ -100,7 +103,8 @@ export function DiaryRow({
 }: Props) {
   const t = useTheme();
   const label =
-    accessibilityLabel ?? [title, caption, `${fmtKcal(kcal)} kcal`].filter(Boolean).join(', ');
+    accessibilityLabel ??
+    [title, caption, kcal == null ? null : `${fmtKcal(kcal)} kcal`].filter(Boolean).join(', ');
   return (
     <Breathing active={!!busy}>
       <Pressable
@@ -135,9 +139,13 @@ export function DiaryRow({
             </Text>
           ) : null}
         </View>
-        <Text variant="mono" tone="soft" style={[styles.kcal, { width: t.size.kcalColumn }]}>
-          {fmtKcal(kcal)}
-        </Text>
+        {kcal == null ? (
+          <View style={{ width: t.size.kcalColumn }} />
+        ) : (
+          <Text variant="mono" tone="soft" style={[styles.kcal, { width: t.size.kcalColumn }]}>
+            {fmtKcal(kcal)}
+          </Text>
+        )}
         {thumb === 'none' ? null : <Thumb path={thumb} />}
       </Pressable>
     </Breathing>
