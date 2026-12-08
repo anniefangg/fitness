@@ -108,14 +108,14 @@ export default function LogResults() {
     await confirmMeal(mealId, patch);
     clearAnalysis(mealId);
     Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success).catch(() => {});
-    router.replace('/food');
+    goToday();
   };
   const onDiscard = async () => {
     clearAnalysis(mealId);
     try {
       await discardDraft(mealId);
     } finally {
-      router.replace('/food');
+      goToday();
     }
   };
 

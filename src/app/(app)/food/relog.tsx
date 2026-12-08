@@ -5,6 +5,7 @@ import { StyleSheet, View } from 'react-native';
 
 import { Button, EntryBar, LinkLabel, Rule, Text } from '@/components';
 import { LoadingRows } from '@/features/food/components/EmptyDay';
+import { goToday } from '@/features/food/components/nav';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { FavouriteRow } from '@/features/food/components/entry/FavouriteRow';
 import { RecentMealRow } from '@/features/food/components/entry/RecentMealRow';
@@ -108,7 +109,7 @@ export default function Relog() {
 
   const leave = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/food');
+    else goToday();
   };
 
   const busy = busyId !== null;

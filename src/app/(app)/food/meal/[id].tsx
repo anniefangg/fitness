@@ -95,7 +95,7 @@ export default function MealDetail() {
     setError(null);
     try {
       await deleteMeal(id);
-      router.replace('/food');
+      goToday();
     } catch (e) {
       setError(softError((e as Error).message));
     }

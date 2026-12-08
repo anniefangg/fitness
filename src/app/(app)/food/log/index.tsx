@@ -9,6 +9,7 @@ import { Linking } from 'react-native';
 
 import { Button, EntryBar, LinkLabel, Screen, Text } from '@/components';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
+import { goToday } from '@/features/food/components/nav';
 import { AnalyzingState } from '@/features/food/components/log/AnalyzingState';
 import { putAnalysis } from '@/features/food/components/log/analysisCache';
 import { LABEL_HINT, takePhoto } from '@/features/food/components/log/camera';
@@ -133,7 +134,7 @@ export default function LogPhoto() {
     try {
       if (id) await discardDraft(id);
     } finally {
-      router.replace('/food');
+      goToday();
     }
   };
 
@@ -164,7 +165,15 @@ export default function LogPhoto() {
           >
             settings
           </Text>
-          , or pick a photo you already have.
+          , pick a photo you already have, or just{' '}
+          <Text
+            accessibilityRole="link"
+            accessibilityLabel="describe it"
+            onPress={() => router.replace('/food/text')}
+          >
+            describe it
+          </Text>{' '}
+          in words.
         </Text>
       </EntryPage>
     );

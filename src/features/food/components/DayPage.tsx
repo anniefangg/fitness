@@ -14,7 +14,7 @@ import {
 } from '@/features/food/domain/summary';
 import type { Meal } from '@/features/food/domain/types';
 import { useFood } from '@/features/food/store';
-import { useTheme } from '@/theme';
+import { size, useTheme } from '@/theme';
 
 import { fmtKcal, fmtLongDate } from '../format';
 import { DiaryRow } from './DiaryRow';
@@ -26,6 +26,9 @@ import { TodayHeader } from './TodayHeader';
 
 /** The device zone, read once outside render. */
 const TZ = deviceTimeZone();
+
+/** Pads the 18pt caption line to a 44pt row (`size.row`) above and below. */
+const CAPTION_SLOP = (size.row - 18) / 2;
 
 type Props = {
   /** YYYY-MM-DD, the page's day. */
@@ -111,9 +114,19 @@ export function DayPage({ day, today }: Props) {
             >
               {fmtKcal(summary.kcal)}
             </Text>
-            <Text variant="caption" tone="soft">
-              of {fmtKcal(goals.kcal)} kcal
-            </Text>
+            {/* The caption is the door to targets: same face, no underline, a 44pt hit via hitSlop. */}
+            <Pressable
+              accessibilityRole="link"
+              accessibilityLabel={`targets, ${fmtKcal(goals.kcal)} kcal a day`}
+              accessibilityHint="opens targets"
+              onPress={() => router.push('/food/goals')}
+              hitSlop={{ top: CAPTION_SLOP, bottom: CAPTION_SLOP, left: t.space.md, right: t.space.md }}
+              style={({ pressed }) => [styles.caption, { opacity: pressed ? 0.6 : 1 }]}
+            >
+              <Text variant="caption" tone="soft">
+                of {fmtKcal(goals.kcal)} kcal
+              </Text>
+            </Pressable>
           </View>
           <MacroRow eaten={summary} target={goals} />
         </View>
@@ -232,5 +245,6 @@ function WeekLine({ average }: { average: number }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
+  caption: { alignSelf: 'flex-start' },
   weekLine: { justifyContent: 'center', alignSelf: 'flex-start' },
 });

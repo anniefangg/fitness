@@ -5,6 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, EntryBar, LinkLabel, LinkRow, Text } from '@/components';
 import { GoalField } from '@/features/food/components/GoalField';
+import { goToday } from '@/features/food/components/nav';
 import { TodayHeader } from '@/features/food/components/TodayHeader';
 import { deviceTimeZone } from '@/features/food/domain/day';
 import type { Macros } from '@/features/food/domain/types';
@@ -32,7 +33,7 @@ const toText = (g: Macros): Fields => ({
 
 const leave = () => {
   if (router.canGoBack()) router.back();
-  else router.replace('/food');
+  else goToday();
 };
 
 /**

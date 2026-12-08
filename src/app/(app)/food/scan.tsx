@@ -9,6 +9,7 @@ import { Breathing, Button, EntryBar, LinkLabel, Text } from '@/components';
 import { BarcodeFrame, OVERLAY } from '@/features/food/components/entry/BarcodeFrame';
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { ProductSheet } from '@/features/food/components/entry/ProductSheet';
+import { goToday } from '@/features/food/components/nav';
 import { useUndoLog } from '@/features/food/components/entry/UndoLine';
 import { putAnalysis } from '@/features/food/components/log/analysisCache';
 import { deviceTimeZone, guessMealType } from '@/features/food/domain/day';
@@ -117,7 +118,7 @@ export default function ScanBarcode() {
 
   const leave = () => {
     if (router.canGoBack()) router.back();
-    else router.replace('/food');
+    else goToday();
   };
 
   if (!permission) {
@@ -237,7 +238,7 @@ export default function ScanBarcode() {
           onAdd={(grams, macros) => add(phase.product, grams, macros)}
           onEditFirst={(grams, macros) => editFirst(phase.product, grams, macros)}
           onUndo={undoLog.undo}
-          onDone={() => router.replace('/food')}
+          onDone={() => goToday()}
           onScanAgain={scanAgain}
         />
       ) : null}
