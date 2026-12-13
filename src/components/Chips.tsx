@@ -3,7 +3,6 @@ import { Pressable, type PressableProps, StyleSheet, View, type ViewProps } from
 
 import { size, useTheme } from '@/theme';
 
-import { STROKE } from './Button';
 import { Text } from './Text';
 
 type ChipProps = Omit<PressableProps, 'children'> & {
@@ -14,8 +13,8 @@ type ChipProps = Omit<PressableProps, 'children'> & {
 };
 
 /**
- * The one chip: mono label in the section's voice, hairline stroke, 44pt tall.
- * Selected is an ink stroke on sunken paper; unselected is a quiet outline.
+ * The one chip: mono label in the section's voice on a lilac tile, 44pt tall.
+ * Selected is filled with ink; no outlines.
  */
 export function Chip({
   label,
@@ -37,8 +36,7 @@ export function Chip({
         size === 'md' ? styles.md : styles.sm,
         {
           borderRadius: t.radius.pill,
-          borderColor: selected ? t.color.ink : t.color.line,
-          backgroundColor: selected ? t.color.paperSunken : 'transparent',
+          backgroundColor: selected ? t.color.accent : t.color.paperRaised,
           paddingHorizontal: size === 'md' ? t.space.md : t.space.sm + t.space.xs,
           opacity: disabled ? 0.4 : state.pressed ? 0.6 : 1,
         },
@@ -46,7 +44,7 @@ export function Chip({
       ]}
       {...rest}
     >
-      <Text variant="label" tone={selected ? 'ink' : 'soft'}>
+      <Text variant="label" style={{ color: selected ? t.color.accentInk : t.color.ink }}>
         {label}
       </Text>
     </Pressable>
@@ -89,7 +87,7 @@ export function Chips<T extends string>({ options, value, onChange, label, size 
 }
 
 const styles = StyleSheet.create({
-  chip: { borderWidth: STROKE, alignItems: 'center', justifyContent: 'center' },
+  chip: { alignItems: 'center', justifyContent: 'center' },
   md: { minHeight: size.row },
   sm: { minHeight: size.chipSm },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center' },

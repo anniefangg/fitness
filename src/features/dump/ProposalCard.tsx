@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 
-import { Button, Card, Chips, Text, TextField } from '@/components';
+import { Button, Card, Chips, STROKE, Text, TextField } from '@/components';
 import { AREA_KEYS, GOAL_TYPES } from '@/domain';
 import type { ProposedGoal } from '@/lib/db';
 import { useTheme } from '@/theme';
@@ -38,7 +38,13 @@ export function ProposalCard({ goal, decision, onChange, onDecide }: Props) {
   }
 
   return (
-    <Card style={decision === 'kept' ? { borderColor: t.color.area[goal.area] } : undefined}>
+    <Card
+      style={
+        decision === 'kept'
+          ? { borderColor: t.color.area[goal.area], borderWidth: STROKE * 2 }
+          : { borderColor: 'transparent', borderWidth: STROKE * 2 }
+      }
+    >
       <Text variant="label" style={{ color: t.color.area[goal.area] }}>
         {goal.area} bed
       </Text>

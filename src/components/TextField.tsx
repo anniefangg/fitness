@@ -2,8 +2,6 @@ import { TextInput, type TextInputProps } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-import { STROKE } from './Button';
-
 export function TextField({ style, multiline, ...rest }: TextInputProps) {
   const t = useTheme();
   // A fixed lineHeight on a single-line iOS TextInput pushes the text down and
@@ -18,8 +16,6 @@ export function TextField({ style, multiline, ...rest }: TextInputProps) {
         {
           color: t.color.ink,
           backgroundColor: t.color.paperRaised,
-          borderColor: t.color.line,
-          borderWidth: STROKE,
           borderRadius: t.radius.md,
           paddingHorizontal: t.space.md,
           paddingVertical: t.space.sm + 2,

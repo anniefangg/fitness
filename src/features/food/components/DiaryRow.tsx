@@ -45,7 +45,14 @@ export function Thumb({ path, hasPhotos = true }: ThumbProps) {
   const slot = { width: t.size.thumb, height: t.size.thumb };
   if (!hasPhotos) return null;
   if (!path) return <View style={slot} />;
-  const box = { ...slot, borderRadius: t.radius.sm, backgroundColor: t.color.paperSunken };
+  // Each photo sits a little crooked, like a print laid on the page; the angle is fixed per photo.
+  const tilt = `${((path.length + path.charCodeAt(path.length - 5)) % 7) - 3}deg`;
+  const box = {
+    ...slot,
+    borderRadius: t.radius.sm,
+    backgroundColor: t.color.paperSunken,
+    transform: [{ rotate: tilt }],
+  };
   if (!url) return <View style={box} />;
   return <Image source={{ uri: url }} style={box} accessibilityIgnoresInvertColors />;
 }
