@@ -17,5 +17,7 @@ export const goToday = () => {
 
 export const goWeek = () => router.navigate('/food/week');
 
+export const goDays = () => router.navigate('/food/days');
+
 export const goDay = (day: string) =>
   router.navigate({ pathname: '/food/day/[day]', params: { day } });

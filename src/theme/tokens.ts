@@ -2,14 +2,14 @@
  * Design tokens. Every colour, size and font in the app comes from here.
  * Light is grey paper written on in one ultramarine pen; dark is the same page at night.
  * The look follows the One Year journal: mono for every sentence, a handwritten face for
- * titles and big numbers, lilac tiles instead of outlines.
+ * titles and big numbers, lilac tiles instead of outlines, square ink blocks for buttons.
  */
 
 export const palettes = {
   light: {
-    /** Cool grey paper; raised and sunken are the lilac tiles that sit on it. */
-    paper: '#DEDEDE',
-    paperRaised: '#D0CEE2',
+    /** Lilac-grey paper; raised and sunken are the deeper lilac tiles that sit on it. */
+    paper: '#DCDAE1',
+    paperRaised: '#CDCAE3',
     paperSunken: '#C5C2DD',
     /** One ultramarine ink for every word and stroke (9.6:1 on paper). */
     ink: '#1C0FC2',
@@ -66,7 +66,8 @@ export type AreaKey = keyof Palette['area'];
 
 export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
 
-export const radius = { sm: 10, md: 16, lg: 28, photo: 18, pill: 999 } as const;
+/** `button` is nearly square: One Year's buttons are blocks, not pills. */
+export const radius = { button: 4, sm: 10, md: 16, lg: 28, photo: 18, pill: 999 } as const;
 
 /**
  * Control and tile sizes, defined once. `thumb` is the diary thumbnail and the
@@ -102,7 +103,7 @@ export const fonts = {
   mono: 'IBMPlexMono_400Regular',
   monoItalic: 'IBMPlexMono_400Regular_Italic',
   monoMedium: 'IBMPlexMono_500Medium',
-  /** The handwritten face: titles, big numbers and the words on a button. */
+  /** The handwritten face: titles and big numbers. */
   hand: 'Gaegu_400Regular',
   handBold: 'Gaegu_700Bold',
 } as const;
@@ -122,15 +123,15 @@ export const type = {
    * - `label` 12 is a tracked label ("protein", "still open", a day letter) and is never
    *   untracked: a number that will not fit at 12 tracked is set in `link`, not in a
    *   zero-tracked label.
-   * Sentences (`body`) are mono too, at 15; only titles, figures and buttons are handwritten.
+   * Sentences (`body`) are mono too, at 15; only titles and figures are handwritten.
    */
   link: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 18 },
   /** Big numbers (today's kcal, weekly average), written by hand like the title above them. */
   figure: { fontFamily: fonts.hand, fontSize: 64, lineHeight: 60 },
   /** Small caption under a figure. */
   caption: { fontFamily: fonts.monoItalic, fontSize: 13, lineHeight: 18 },
-  /** The words on a button, handwritten. */
-  button: { fontFamily: fonts.handBold, fontSize: 22, lineHeight: 24 },
+  /** The words on a button: small mono, like a typed label on a block. */
+  button: { fontFamily: fonts.monoMedium, fontSize: 13, lineHeight: 18, letterSpacing: 0.4 },
 } as const;
 
 export type TypeVariant = keyof typeof type;

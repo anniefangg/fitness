@@ -35,7 +35,7 @@ export type MealPatch = {
 
 export type FoodState = {
   goals: Macros;
-  /** Confirmed and draft meals for the loaded window (last 14 local days). */
+  /** Confirmed and draft meals for the loaded window (last 35 local days). */
   meals: Meal[];
   saved: SavedMeal[];
   loaded: boolean;
@@ -69,7 +69,8 @@ export type FoodState = {
   photoUrl: (path: string) => Promise<string>;
 };
 
-export const LOAD_DAYS = 14;
+/** Five weeks: the week page needs seven days, the days page all thirty-five. */
+export const LOAD_DAYS = 35;
 export const OFF_FIELDS =
   'product_name,product_name_en,generic_name,brands,nutriments,serving_quantity';
 export const OFF_USER_AGENT = 'AnnieLifeOS/0.1 (personal)';

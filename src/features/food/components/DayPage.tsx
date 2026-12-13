@@ -120,7 +120,12 @@ export function DayPage({ day, today }: Props) {
               accessibilityLabel={`targets, ${fmtKcal(goals.kcal)} kcal a day`}
               accessibilityHint="opens targets"
               onPress={() => router.push('/food/goals')}
-              hitSlop={{ top: CAPTION_SLOP, bottom: CAPTION_SLOP, left: t.space.md, right: t.space.md }}
+              hitSlop={{
+                top: CAPTION_SLOP,
+                bottom: CAPTION_SLOP,
+                left: t.space.md,
+                right: t.space.md,
+              }}
               style={({ pressed }) => [styles.caption, { opacity: pressed ? 0.6 : 1 }]}
             >
               <Text variant="caption" tone="soft">
@@ -183,9 +188,7 @@ export function DayPage({ day, today }: Props) {
           </View>
         ) : null}
 
-        {week && week.loggedDays > 0 ? (
-          <WeekLine average={week.average.kcal} />
-        ) : null}
+        {week && week.loggedDays > 0 ? <WeekLine average={week.average.kcal} /> : null}
       </ScrollView>
 
       <Dock

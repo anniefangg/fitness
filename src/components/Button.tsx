@@ -53,7 +53,7 @@ export function Button({
           ? styles.block
           : { height: t.size.pillH, minWidth: t.size.pillMinW, alignSelf: 'flex-start' },
         {
-          borderRadius: t.radius.md,
+          borderRadius: t.radius.button,
           paddingHorizontal: size === 'block' ? t.space.lg : t.space.xl,
           backgroundColor: filled ? t.color.accent : t.color.paperRaised,
           opacity: state.pressed ? 0.7 : 1,

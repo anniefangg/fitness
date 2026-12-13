@@ -140,3 +140,23 @@ export const correctionStats = (
     n: ai.length,
   };
 };
+
+/** One cell of the days page: a local day and whether anything was written on it. */
+export type GardenDay = { day: string; written: boolean };
+
+/** How many days the days page shows: five rows of seven, ending today. */
+export const GARDEN_DAYS = 35;
+
+/**
+ * The last `n` local days ending at `endDay`, oldest first, each marked written when it
+ * has at least one confirmed meal. Nothing is counted or scored: a day is written or not.
+ */
+export const daysGarden = (
+  meals: readonly Meal[],
+  endDay: string,
+  tz: string,
+  n: number = GARDEN_DAYS,
+): GardenDay[] => {
+  const written = new Set(meals.filter((m) => m.status === 'confirmed').map((m) => mealDay(m, tz)));
+  return dayRange(endDay, n).map((day) => ({ day, written: written.has(day) }));
+};

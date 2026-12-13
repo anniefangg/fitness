@@ -61,13 +61,7 @@ export default function MealDetail() {
     return (
       <EntryPage
         title="this meal isn’t in your journal"
-        bar={
-          <EntryBar
-            primary={
-              <Button size="pill" label="today" onPress={goToday} />
-            }
-          />
-        }
+        bar={<EntryBar primary={<Button size="pill" label="today" onPress={goToday} />} />}
       >
         {null}
       </EntryPage>

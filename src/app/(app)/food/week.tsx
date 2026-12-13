@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Breathing, LinkLabel, LinkRow, Text } from '@/components';
 import { Dock, DOCK_HEIGHT } from '@/features/food/components/LogButton';
-import { goDay, goToday } from '@/features/food/components/nav';
+import { goDay, goDays, goToday } from '@/features/food/components/nav';
 import { TodayHeader } from '@/features/food/components/TodayHeader';
 import { MacroSplit, WeekChart } from '@/features/food/components/WeekChart';
 import { deviceTimeZone } from '@/features/food/domain/day';
@@ -76,9 +76,7 @@ export default function FoodWeek() {
 
           <Breathing active={!loaded}>
             <View style={{ gap: t.space.xs }}>
-              <Text variant="figure">
-                {week.loggedDays > 0 ? fmtKcal(week.average.kcal) : '–'}
-              </Text>
+              <Text variant="figure">{week.loggedDays > 0 ? fmtKcal(week.average.kcal) : '–'}</Text>
               <Text variant="caption" tone="soft">
                 {week.loggedDays > 0
                   ? `a day, on average · ${fmtCount(week.loggedDays, 'day')} written`
@@ -110,6 +108,7 @@ export default function FoodWeek() {
         links={
           <LinkRow>
             <LinkLabel label="today" onPress={goToday} />
+            <LinkLabel label="days" onPress={goDays} />
             <LinkLabel label="targets" onPress={() => router.push('/food/goals')} />
           </LinkRow>
         }

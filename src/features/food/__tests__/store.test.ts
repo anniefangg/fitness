@@ -74,10 +74,10 @@ describe('food store', () => {
     expect(mockDb.upsertTimezone).toHaveBeenCalledWith(
       Intl.DateTimeFormat().resolvedOptions().timeZone,
     );
-    // A 14-day window: [start of 13 days ago, start of tomorrow).
+    // A 35-day window: [start of 34 days ago, start of tomorrow).
     const [from, to] = mockDb.fetchMeals.mock.calls[0] as unknown as [string, string];
-    expect(Date.parse(to) - Date.parse(from)).toBeGreaterThanOrEqual(14 * 86_400_000 - 3_600_000);
-    expect(Date.parse(to) - Date.parse(from)).toBeLessThanOrEqual(14 * 86_400_000 + 3_600_000);
+    expect(Date.parse(to) - Date.parse(from)).toBeGreaterThanOrEqual(35 * 86_400_000 - 3_600_000);
+    expect(Date.parse(to) - Date.parse(from)).toBeLessThanOrEqual(35 * 86_400_000 + 3_600_000);
   });
 
   it('load() keeps in-flight local drafts the server does not know yet and upserts by id', async () => {
