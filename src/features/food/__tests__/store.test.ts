@@ -9,6 +9,8 @@ jest.mock('../db', () => ({
   fetchGoals: jest.fn(),
   fetchMeals: jest.fn(),
   fetchSavedMeals: jest.fn(),
+  fetchWater: jest.fn(),
+  upsertWater: jest.fn(),
   upsertTimezone: jest.fn(),
   upsertGoals: jest.fn(),
   insertDraft: jest.fn(),
@@ -59,6 +61,8 @@ describe('food store', () => {
     jest.clearAllMocks();
     useFood.getState().reset();
     mockDb.upsertTimezone.mockImplementation(async () => undefined);
+    mockDb.fetchWater.mockResolvedValue({});
+    mockDb.upsertWater.mockResolvedValue(undefined);
   });
 
   it('load() falls back to default goals and records the timezone', async () => {
@@ -258,5 +262,31 @@ describe('food store', () => {
     } finally {
       globalThis.fetch = realFetch;
     }
+  });
+
+  it('addWater() adds a glass, saves the day total and never goes below zero', async () => {
+    await useFood.getState().addWater('2026-12-03', 250);
+    await useFood.getState().addWater('2026-12-03', 250);
+    expect(useFood.getState().water['2026-12-03']).toBe(500);
+    expect(mockDb.upsertWater).toHaveBeenLastCalledWith('2026-12-03', 500);
+
+    await useFood.getState().addWater('2026-12-04', -250);
+    expect(useFood.getState().water['2026-12-04']).toBeUndefined();
+    expect(mockDb.upsertWater).toHaveBeenCalledTimes(2);
+  });
+
+  it('addWater() takes the tap back when the save fails', async () => {
+    mockDb.upsertWater.mockRejectedValueOnce(new Error('offline'));
+    await expect(useFood.getState().addWater('2026-12-03', 250)).rejects.toThrow('offline');
+    expect(useFood.getState().water['2026-12-03']).toBe(0);
+  });
+
+  it('load() brings in water for the window', async () => {
+    mockDb.fetchGoals.mockResolvedValue(null);
+    mockDb.fetchMeals.mockResolvedValue([]);
+    mockDb.fetchSavedMeals.mockResolvedValue([]);
+    mockDb.fetchWater.mockResolvedValue({ '2026-12-03': 750 });
+    await useFood.getState().load();
+    expect(useFood.getState().water).toEqual({ '2026-12-03': 750 });
   });
 });

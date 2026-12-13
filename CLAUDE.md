@@ -23,6 +23,7 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 - **Speed:** logging takes at most 3 taps after the photo. Don't add steps to the confirm path.
 - **Headline:** the weekly average, not the daily total. Today shows the day's figure against the target with one line about the week.
 - **Tone, non-negotiable:** no red, no "over" or shame copy, no streaks or streak penalties, no good/bad food labels. Going past a target is stated as a number and nothing else.
+- **Water:** one line on the day page, a glass (250 ml) per tap, with undo. `water_days` holds one total per local day. No target, no bar, no reminder.
 - **Targets:** kcal, protein, carbs, fat. Defaults live in `DEFAULT_GOALS` (`src/features/food/domain/types.ts`).
 - **Days and time zones:** each meal stores `eaten_tz`. Which day a meal belongs to comes from `mealDay()`; never derive it from the device zone alone.
 - **Provenance:** AI items keep `ai_original` and a confidence. A re-logged meal is a copy the user vouched for, so it carries neither.
@@ -53,7 +54,7 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 ## Scope guard
 
 - Garden, phase 1 only: auth, brain dump, garden, check-ins, goal detail.
-- Food: today, past days, week, the days garden (five weeks), targets, photo / text / barcode logging, saved meals and log-it-again.
+- Food: today, past days, week, the days garden (five weeks), targets, photo / text / barcode logging, saved meals and log-it-again, water.
 - Not yet: calendar, HealthKit, widgets, notifications, voice, journal, payments, exercise or weight tracking, recipes, social features. The data model leaves room for them (`checkin.source`, `checkin.external_id`, `entry.kind`); don't build them.
 - **Drift rule:** drift is a separate joint project. Don't copy its code or features. The 🔶 pending features in the Notion spec are off-limits until Annie approves them.
 
@@ -66,7 +67,7 @@ Expo SDK 58 + TypeScript (strict) + expo-router (`src/app/`), Supabase (Postgres
 - `src/app/`: routes only. `(app)/_layout.tsx` is the two-tab shell; food routes are under `(app)/food/`
 - `src/domain/`: pure garden logic (growth), no React or IO
 - `src/features/food/`: the food module
-  - `domain/`: pure logic (nutrition, day, summary, barcode) and the shared types, no React or IO
+  - `domain/`: pure logic (nutrition, day, summary, barcode, water) and the shared types, no React or IO
   - `store.ts`: the Zustand store. Screens talk only to this; it talks to Supabase through `db.ts`
   - `components/`: food UI, with `log/` (editor) and `entry/` (text, scan, log again)
   - `demo/`: the in-memory database and seed for demo mode

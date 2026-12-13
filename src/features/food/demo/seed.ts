@@ -5,6 +5,7 @@
  */
 import { addDays, deviceTimeZone, localDayOf, startOfDayIso } from '../domain/day';
 import { lowerFirst } from '../domain/nutrition';
+import { GLASS_ML } from '../domain/water';
 import type {
   AiItem,
   Confidence,
@@ -368,6 +369,8 @@ export type DemoSeed = {
   goals: FoodGoals;
   meals: Meal[];
   saved: SavedMeal[];
+  /** local day → ml */
+  water: Record<string, number>;
 };
 
 /** Build the whole seed for the instant `nowIso` (defaults to now). */
@@ -375,7 +378,10 @@ export const buildSeed = (nowIso: string = new Date().toISOString()): DemoSeed =
   const today = localDayOf(nowIso, DEMO_TZ);
   const meals = [...ENTRIES.map((e, i) => mealFromEntry(today, e, i)), draftMeal(nowIso)];
   const savedAt = (offset: number, time: string) => demoInstant(today, offset, time);
+  /** Glasses of water over the last week, today first. */
+  const glasses = [2, 6, 5, 7, 4, 6, 3];
   return {
+    water: Object.fromEntries(glasses.map((g, i) => [addDays(today, -i), g * GLASS_ML])),
     goals: {
       id: 'demo-goals',
       effective_from: addDays(today, -30),

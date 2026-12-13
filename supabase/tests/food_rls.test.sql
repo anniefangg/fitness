@@ -1,7 +1,7 @@
 -- Food module RLS and integrity tests. Run with: npx supabase test db
 begin;
 create extension if not exists pgtap with schema extensions;
-select plan(35);
+select plan(40);
 
 insert into auth.users (id, email, aud, role)
 values
@@ -34,6 +34,16 @@ select lives_ok(
 );
 
 select is((select status from public.meals where id = '10000000-0000-0000-0000-000000000001'), 'draft', 'a new meal is a draft');
+
+-- Water: A writes a day.
+select lives_ok(
+  $$ insert into public.water_days (day, ml) values ('2026-12-07', 750) $$,
+  'A can write a water day'
+);
+select throws_ok(
+  $$ insert into public.water_days (day, ml) values ('2026-12-08', -1) $$,
+  '23514', null, 'water cannot go below zero'
+);
 
 -- Confirm: items are replaced, meal fields updated, status flips.
 select lives_ok(
@@ -151,10 +161,18 @@ select throws_ok(
   '42501', null, 'B cannot insert meals owned by A'
 );
 
+select is((select count(*)::int from public.water_days), 0, 'B cannot see A''s water');
+select throws_ok(
+  $$ insert into public.water_days (user_id, day, ml)
+     values ('00000000-0000-0000-0000-00000000000a', '2026-12-09', 500) $$,
+  '42501', null, 'B cannot write water owned by A'
+);
+
 -- Anonymous visitors see nothing.
 select set_config('request.jwt.claims', '{"role":"anon"}', true);
 set local role anon;
 select throws_ok($$ select * from public.meals $$, '42501', null, 'anon has no access to meals');
+select throws_ok($$ select * from public.water_days $$, '42501', null, 'anon has no access to water');
 
 reset role;
 select is(

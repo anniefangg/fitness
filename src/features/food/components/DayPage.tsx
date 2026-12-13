@@ -23,6 +23,7 @@ import { Dock, DOCK_HEIGHT, LogButton, LogSheet } from './LogButton';
 import { MacroRow } from './MacroRow';
 import { goToday, goWeek } from './nav';
 import { TodayHeader } from './TodayHeader';
+import { WaterRow } from './WaterRow';
 
 /** The device zone, read once outside render. */
 const TZ = deviceTimeZone();
@@ -50,7 +51,7 @@ const draftTitle = (d: Meal) => {
 export function DayPage({ day, today }: Props) {
   const t = useTheme();
   const isToday = day === today;
-  const { meals, goals, loaded, error, load } = useFood();
+  const { meals, goals, water, addWater, loaded, error, load } = useFood();
   const [sheetOpen, setSheetOpen] = useState(false);
   // The dock's edge is drawn only while the page scrolls under it.
   const [viewportH, setViewportH] = useState(0);
@@ -134,6 +135,12 @@ export function DayPage({ day, today }: Props) {
             </Pressable>
           </View>
           <MacroRow eaten={summary} target={goals} />
+          <WaterRow
+            ml={water[day] ?? 0}
+            onAdd={(delta) => {
+              addWater(day, delta).catch(() => {});
+            }}
+          />
         </View>
 
         {error ? (

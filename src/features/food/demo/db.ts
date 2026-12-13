@@ -16,6 +16,7 @@ import type {
   SavedMeal,
 } from '../domain/types';
 import { guessMealType } from '../domain/day';
+import type { WaterByDay } from '../domain/water';
 
 import { buildSeed, DEMO_TZ, DEMO_USER_ID } from './seed';
 
@@ -46,6 +47,7 @@ const seed = buildSeed();
 let meals: Meal[] = seed.meals;
 let goals: FoodGoals | null = seed.goals;
 let saved: SavedMeal[] = seed.saved;
+let water: Record<string, number> = { ...seed.water };
 let counter = 0;
 
 const nextId = (prefix: string) => {
@@ -211,6 +213,18 @@ export const deleteSavedMeal = async (savedId: string): Promise<void> => {
 // Storage and functions
 
 /** No bucket in demo: the local uri is the stored "path" and renders directly. */
+export const fetchWater = async (fromDay: string, toDay: string): Promise<WaterByDay> => {
+  await wait(DELAY_MS);
+  return Object.fromEntries(
+    Object.entries(water).filter(([day]) => day >= fromDay && day <= toDay),
+  );
+};
+
+export const upsertWater = async (day: string, ml: number): Promise<void> => {
+  await wait(DELAY_MS);
+  water = { ...water, [day]: ml };
+};
+
 export const uploadPhoto = async (localUri: string, _path: string): Promise<string> => {
   await wait(DELAY_MS);
   return localUri;

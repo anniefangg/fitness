@@ -6,13 +6,14 @@
  * interface that lists exactly the calls this file makes. When the generated
  * types catch up, the cast below can go and nothing else needs to change.
  *
- * Tables: meals, meal_items, food_goals, saved_meals, food_profile.
+ * Tables: meals, meal_items, food_goals, saved_meals, food_profile, water_days.
  * RPC: confirm_meal(p_meal_id, p_eaten_at, p_meal_type, p_note, p_items).
  * Storage bucket: meal-photos. Edge Function: analyze-meal.
  */
 import { supabase } from '@/lib/supabase';
 
 import { draftFromRow } from './domain/nutrition';
+import type { WaterByDay } from './domain/water';
 import type {
   AiItem,
   AnalyzeRequest,
@@ -43,6 +44,7 @@ interface Query<T> extends PromiseLike<Result<T>> {
   in(column: string, values: readonly string[]): Query<T>;
   gte(column: string, value: string | number): Query<T>;
   lt(column: string, value: string | number): Query<T>;
+  lte(column: string, value: string | number): Query<T>;
   order(column: string, opts?: { ascending?: boolean; referencedTable?: string }): Query<T>;
   limit(n: number): Query<T>;
   single(): PromiseLike<Result<T extends readonly (infer R)[] ? R : T>>;
@@ -66,6 +68,7 @@ type MealWithItemsDbRow = MealDbRow & { meal_items: MealItemDbRow[] | null };
 type GoalsDbRow = FoodGoals;
 type SavedMealDbRow = { id: string; name: string; items: unknown; created_at: string };
 type ProfileDbRow = { user_id: string; timezone: string };
+type WaterDbRow = { user_id: string; day: string; ml: number };
 
 type MealInsert = {
   eaten_at: string;
@@ -94,6 +97,7 @@ interface FoodDb {
   from(table: 'food_goals'): Table<GoalsDbRow, GoalsInsert>;
   from(table: 'saved_meals'): Table<SavedMealDbRow, SavedMealInsert>;
   from(table: 'food_profile'): Table<ProfileDbRow, { timezone: string; user_id?: string }>;
+  from(table: 'water_days'): Table<WaterDbRow, { user_id: string; day: string; ml: number }>;
   rpc(fn: 'confirm_meal', args: ConfirmArgs): PromiseLike<Result<unknown>>;
   storage: {
     from(bucket: 'meal-photos'): {
@@ -398,6 +402,22 @@ export const insertSavedMeal = async (
 export const deleteSavedMeal = async (savedId: string): Promise<void> => {
   const r = await db.from('saved_meals').delete().eq('id', savedId);
   if (r.error) throw friendly('Couldn’t remove the saved meal', r.error);
+};
+
+/** Water totals for the local days in [fromDay, toDay], as day → ml. */
+export const fetchWater = async (fromDay: string, toDay: string): Promise<WaterByDay> => {
+  const r = await db.from('water_days').select('day, ml').gte('day', fromDay).lte('day', toDay);
+  const rows = must('Couldn’t load your water', r);
+  return Object.fromEntries(rows.map((row) => [row.day, row.ml]));
+};
+
+/** Set one day's total. */
+export const upsertWater = async (day: string, ml: number): Promise<void> => {
+  const userId = await currentUserId();
+  const r = await db
+    .from('water_days')
+    .upsert({ user_id: userId, day, ml }, { onConflict: 'user_id,day' });
+  if (r.error) throw friendly('Couldn’t save your water', r.error);
 };
 
 // ---------------------------------------------------------------------------
