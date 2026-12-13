@@ -1,6 +1,11 @@
-# Life garden
+# Life garden + food log
 
-An AI goal tracker shaped like a garden. You brain-dump about your goals, an AI turns that into structured goals, and each goal grows as a plant as you make progress. Full spec: the "Life garden" page in Annie's Notion Projects database.
+One app with two tabs.
+
+- **Garden:** an AI goal tracker shaped like a garden. You brain-dump about your goals, an AI turns that into structured goals, and each goal grows as a plant as you make progress. Full spec: the "Life garden" page in Annie's Notion Projects database.
+- **Food:** a photo-based food log with the feel of a paper journal. You photograph a meal, an AI proposes the items, and you confirm them. Decisions: `docs/PRODUCT.md`. Quality bar and review loop: `docs/QUALITY_BAR.md`. Design review: `docs/DESIGN_REVIEW.md`.
+
+This repo started as a copy of the `life-garden` repo with the food module added beside it. The two repos do not sync.
 
 See also `AGENTS.md` for Expo-specific rules (always check the versioned docs for SDK 58, and install with `npx expo install`).
 
@@ -10,6 +15,19 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 - **Goal types:** habit (spin 3x/week), target (save £2k, pay off debt), milestone (book a trip), project (side hustle).
 - **Statuses:** `seed` (a loose idea, not a goal yet) → `growing` → `bloomed`. `composted` is a goal dropped on purpose: it's archived and shown as soil, never deleted.
 - **Brain dump:** text goes to the `brain-dump` Edge Function, Claude returns proposals as structured output (a zod schema; current models reject forced tool use), and the user confirms, edits or discards each card. **Nothing saves before confirmation.**
+
+## Food
+
+- **Flow:** the log pill opens the camera. A draft meal row is created, the photo is uploaded to the private `meal-photos` bucket, and the `analyze-meal` Edge Function returns proposed items as structured output. The user edits and confirms. **Nothing counts before confirmation**; an unfinished draft shows under "still open" on Today.
+- **Other ways in:** choose from library, describe it in text, scan a barcode (Open Food Facts), or log a past or saved meal again.
+- **Speed:** logging takes at most 3 taps after the photo. Don't add steps to the confirm path.
+- **Headline:** the weekly average, not the daily total. Today shows the day's figure against the target with one line about the week.
+- **Tone, non-negotiable:** no red, no "over" or shame copy, no streaks or streak penalties, no good/bad food labels. Going past a target is stated as a number and nothing else.
+- **Targets:** kcal, protein, carbs, fat. Defaults live in `DEFAULT_GOALS` (`src/features/food/domain/types.ts`).
+- **Days and time zones:** each meal stores `eaten_tz`. Which day a meal belongs to comes from `mealDay()`; never derive it from the device zone alone.
+- **Provenance:** AI items keep `ai_original` and a confidence. A re-logged meal is a copy the user vouched for, so it carries neither.
+- **Daily AI cap:** `food_ai_call_allowed` allows 60 analyses per user per local day. A call is counted only once the photos are fetched and it will reach the model.
+- **Demo mode:** `EXPO_PUBLIC_DEMO=1` swaps Supabase for seeded in-memory data (`src/features/food/demo/`). `db.ts` and `demo/db.ts` share one shape; change them together.
 
 ## Garden rules
 
@@ -27,14 +45,16 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 
 - RLS on every table (`user_id = auth.uid()`). Add a policy in the same migration as any new table.
 - Money amounts are optional everywhere.
-- The Anthropic key and model live only in Edge Function secrets (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL`), never in the app or the repo.
-- Send the AI only what each request needs (the brain-dump text plus the area keys). Don't log user content.
+- The Anthropic key and models live only in Edge Function secrets (`ANTHROPIC_API_KEY`, `ANTHROPIC_MODEL` for brain-dump, `FOOD_MODEL` for analyze-meal), never in the app or the repo. The same goes for `SUPABASE_SERVICE_ROLE_KEY`, which `analyze-meal` uses to read photos.
+- Send the AI only what each request needs (the brain-dump text plus the area keys; the meal's photos plus any text or hint). Don't log user content, photo bytes or the model's answer.
+- Meal photos sit in a private bucket under `{user_id}/{meal_id}/`. The app shows them through short-lived signed URLs. `analyze-meal` must check every path is in the caller's own folder before reading it.
 - No analytics SDKs.
 
 ## Scope guard
 
-- Phase 1 only: auth, brain dump, garden, check-ins, goal detail.
-- Not yet: calendar, HealthKit, widgets, notifications, voice, journal, payments. The data model leaves room for them (`checkin.source`, `checkin.external_id`, `entry.kind`); don't build them.
+- Garden, phase 1 only: auth, brain dump, garden, check-ins, goal detail.
+- Food: today, past days, week, targets, photo / text / barcode logging, saved meals and log-it-again.
+- Not yet: calendar, HealthKit, widgets, notifications, voice, journal, payments, exercise or weight tracking, recipes, social features. The data model leaves room for them (`checkin.source`, `checkin.external_id`, `entry.kind`); don't build them.
 - **Drift rule:** drift is a separate joint project. Don't copy its code or features. The 🔶 pending features in the Notion spec are off-limits until Annie approves them.
 
 ## Stack
@@ -43,10 +63,15 @@ Expo SDK 58 + TypeScript (strict) + expo-router (`src/app/`), Supabase (Postgres
 
 ## Layout
 
-- `src/app/`: routes only
-- `src/domain/`: pure logic (growth), no React or IO
-- `src/theme/`: design tokens (light/dark) and theme provider. **No raw colors outside the tokens.**
-- `src/components/`: UI primitives
+- `src/app/`: routes only. `(app)/_layout.tsx` is the two-tab shell; food routes are under `(app)/food/`
+- `src/domain/`: pure garden logic (growth), no React or IO
+- `src/features/food/`: the food module
+  - `domain/`: pure logic (nutrition, day, summary, barcode) and the shared types, no React or IO
+  - `store.ts`: the Zustand store. Screens talk only to this; it talks to Supabase through `db.ts`
+  - `components/`: food UI, with `log/` (editor) and `entry/` (text, scan, log again)
+  - `demo/`: the in-memory database and seed for demo mode
+- `src/theme/`: design tokens (light/dark) and theme provider. **No raw colors or sizes outside the tokens.**
+- `src/components/`: UI primitives shared by both tabs. Food pages use lowercase labels through `<Voice labelCase="lower">`; the garden keeps uppercase
 - `src/plants/`: placeholder SVG plants behind `<Plant area stage />`; swap the registry to use real art
 - `src/lib/`: the Supabase client and generated DB types
 - `supabase/`: migrations, tests and Edge Functions
@@ -55,14 +80,15 @@ Expo SDK 58 + TypeScript (strict) + expo-router (`src/app/`), Supabase (Postgres
 
 ```bash
 npm start              # Expo dev server
+EXPO_PUBLIC_DEMO=1 npx expo start --web   # food tab on seeded data, no Supabase
 npm run check          # typecheck + lint + tests (run before every commit)
 npm run typecheck
 npm run lint
 npm test               # app unit tests
-npm run test:functions # Edge Function tests (Deno)
+npm run test:functions # Edge Function tests (Deno), brain-dump and analyze-meal
 npx supabase start     # local Supabase (needs Docker)
 npx supabase db reset  # re-apply migrations + seed
-npx supabase test db   # RLS tests
+npx supabase test db   # RLS tests (garden and food)
 npx supabase functions serve --env-file supabase/functions/.env
 npx supabase gen types typescript --local > src/lib/database.types.ts
 ```
@@ -73,5 +99,7 @@ npx supabase gen types typescript --local > src/lib/database.types.ts
 - React Compiler is on (`app.json` experiments). It memoises render-time work, so:
   - never call `localDay()` or `new Date()` during render; use `useToday()` (`src/hooks/useToday.ts`);
   - don't read a property of a nullable value inside a callback (`x!.id`): the compiler may evaluate it during render. Pass the id in instead.
+- Mono type follows one rule (see the comment in `src/theme/tokens.ts`): 14 for statements, 13 for links and subordinate lines, 12 for tracked labels.
+- Food UI changes are judged against the rubric in `docs/QUALITY_BAR.md`.
 - Small steps, one commit per step, with clear messages. Run `npm run check` before each commit.
 - Ask Annie when something needs a decision instead of guessing.
