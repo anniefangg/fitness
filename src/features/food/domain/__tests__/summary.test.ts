@@ -8,7 +8,6 @@ import {
   mealKcal,
   mealTitle,
   mealTitleShort,
-  daysGarden,
   weekSummary,
 } from '../summary';
 import type { AiItem, Meal, MealItemRow } from '../types';
@@ -287,24 +286,5 @@ describe('correctionStats', () => {
       n: 1,
     });
     expect(correctionStats(items, '2025-06-01T00:00:00Z', ms).n).toBe(2);
-  });
-});
-
-describe('daysGarden', () => {
-  it('gives five weeks ending today, oldest first', () => {
-    const g = daysGarden(meals, '2026-12-04', LONDON);
-    expect(g).toHaveLength(35);
-    expect(g[0].day).toBe('2026-10-31');
-    expect(g[34].day).toBe('2026-12-04');
-  });
-
-  it('marks a day written only when it has a confirmed meal', () => {
-    const g = daysGarden(meals, '2026-12-04', LONDON, 4);
-    expect(g).toEqual([
-      { day: '2026-12-01', written: true },
-      { day: '2026-12-02', written: false }, // a draft is not written
-      { day: '2026-12-03', written: false },
-      { day: '2026-12-04', written: true },
-    ]);
   });
 });

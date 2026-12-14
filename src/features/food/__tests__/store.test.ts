@@ -10,6 +10,7 @@ jest.mock('../db', () => ({
   fetchMeals: jest.fn(),
   fetchSavedMeals: jest.fn(),
   fetchWater: jest.fn(),
+  fetchWrittenDays: jest.fn(),
   upsertWater: jest.fn(),
   upsertTimezone: jest.fn(),
   upsertGoals: jest.fn(),
@@ -288,5 +289,16 @@ describe('food store', () => {
     mockDb.fetchWater.mockResolvedValue({ '2026-12-03': 750 });
     await useFood.getState().load();
     expect(useFood.getState().water).toEqual({ '2026-12-03': 750 });
+  });
+
+  it('loadWrittenDays() keeps the server list, and the old one when the fetch fails', async () => {
+    mockDb.fetchWrittenDays.mockResolvedValueOnce(['2026-03-02', '2026-12-10']);
+    await useFood.getState().loadWrittenDays('2026-01-01', '2026-12-13');
+    expect(mockDb.fetchWrittenDays).toHaveBeenCalledWith('2026-01-01', '2026-12-13');
+    expect(useFood.getState().writtenDays).toEqual(['2026-03-02', '2026-12-10']);
+
+    mockDb.fetchWrittenDays.mockRejectedValueOnce(new Error('offline'));
+    await useFood.getState().loadWrittenDays('2026-01-01', '2026-12-13');
+    expect(useFood.getState().writtenDays).toEqual(['2026-03-02', '2026-12-10']);
   });
 });

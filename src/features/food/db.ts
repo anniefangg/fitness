@@ -7,6 +7,7 @@
  * types catch up, the cast below can go and nothing else needs to change.
  *
  * Tables: meals, meal_items, food_goals, saved_meals, food_profile, water_days.
+ * View: daily_food_summary (one row per local day with a confirmed meal).
  * RPC: confirm_meal(p_meal_id, p_eaten_at, p_meal_type, p_note, p_items).
  * Storage bucket: meal-photos. Edge Function: analyze-meal.
  */
@@ -97,6 +98,7 @@ interface FoodDb {
   from(table: 'food_goals'): Table<GoalsDbRow, GoalsInsert>;
   from(table: 'saved_meals'): Table<SavedMealDbRow, SavedMealInsert>;
   from(table: 'food_profile'): Table<ProfileDbRow, { timezone: string; user_id?: string }>;
+  from(table: 'daily_food_summary'): Table<{ day: string }, never>;
   from(table: 'water_days'): Table<WaterDbRow, { user_id: string; day: string; ml: number }>;
   rpc(fn: 'confirm_meal', args: ConfirmArgs): PromiseLike<Result<unknown>>;
   storage: {
@@ -402,6 +404,17 @@ export const insertSavedMeal = async (
 export const deleteSavedMeal = async (savedId: string): Promise<void> => {
   const r = await db.from('saved_meals').delete().eq('id', savedId);
   if (r.error) throw friendly('Couldn’t remove the saved meal', r.error);
+};
+
+/** The local days in [fromDay, toDay] with at least one confirmed meal, for the year garden. */
+export const fetchWrittenDays = async (fromDay: string, toDay: string): Promise<string[]> => {
+  const r = await db
+    .from('daily_food_summary')
+    .select('day')
+    .gte('day', fromDay)
+    .lte('day', toDay)
+    .order('day', { ascending: true });
+  return must('Couldn’t load your days', r).map((row) => row.day);
 };
 
 /** Water totals for the local days in [fromDay, toDay], as day → ml. */

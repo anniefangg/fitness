@@ -3,35 +3,43 @@ import { ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Breathing, LinkLabel, LinkRow, Text } from '@/components';
-import { DaysGarden } from '@/features/food/components/DaysGarden';
+import { YearGarden } from '@/features/food/components/YearGarden';
 import { Dock, DOCK_HEIGHT } from '@/features/food/components/LogButton';
 import { goDay, goToday, goWeek } from '@/features/food/components/nav';
 import { TodayHeader } from '@/features/food/components/TodayHeader';
-import { deviceTimeZone } from '@/features/food/domain/day';
-import { daysGarden } from '@/features/food/domain/summary';
-import { fmtCount, fmtSpan } from '@/features/food/format';
-import { useFood } from '@/features/food/store';
+import { addDays, deviceTimeZone } from '@/features/food/domain/day';
+import { yearGarden, yearOf } from '@/features/food/domain/garden';
+import { fmtCount } from '@/features/food/format';
+import { LOAD_DAYS, useFood } from '@/features/food/store';
 import { useToday } from '@/hooks/useToday';
 import { useTheme } from '@/theme';
 
 const TZ = deviceTimeZone();
 
 /**
- * The days: the last five weeks as a garden. A written day grows a small mark, an
- * unwritten one stays a dot, and every cell opens its day. No totals and no streaks.
+ * The days: this year as a garden. A written day grows a plant, an unwritten one stays a
+ * dot, and so does every day still to come. Tapping a day names it; the chip opens it.
+ * No totals and no streaks: the count is how many days have something written.
  */
 export default function FoodDays() {
   const t = useTheme();
   const today = useToday();
-  const { meals, loaded, error, load } = useFood();
+  const year = yearOf(today);
+  const { meals, writtenDays, loaded, error, load, loadWrittenDays } = useFood();
 
   useEffect(() => {
     if (!loaded) load().catch(() => {});
   }, [loaded, load]);
 
-  const days = useMemo(() => daysGarden(meals, today, TZ), [meals, today]);
+  useEffect(() => {
+    loadWrittenDays(`${year}-01-01`, today).catch(() => {});
+  }, [year, today, loadWrittenDays]);
+
+  const days = useMemo(
+    () => yearGarden(year, today, writtenDays, meals, TZ, addDays(today, -(LOAD_DAYS - 1))),
+    [year, today, writtenDays, meals],
+  );
   const written = days.filter((d) => d.written).length;
-  const first = days[0]?.day ?? today;
 
   return (
     <SafeAreaView
@@ -46,21 +54,21 @@ export default function FoodDays() {
         }}
       >
         <View style={{ gap: t.space.md }}>
-          <TodayHeader eyebrow={fmtSpan(first, today)} title="the days" />
+          <TodayHeader eyebrow={String(year)} title="the days" />
           <Text variant="caption" tone="soft">
             {error
               ? 'the days couldn’t be read'
               : written > 0
-                ? `${fmtCount(written, 'day')} written · tap one to open it`
+                ? `${fmtCount(written, 'day')} written · tap one to see it`
                 : 'nothing written yet'}
           </Text>
         </View>
 
         <Breathing active={!loaded}>
-          <DaysGarden
+          <YearGarden
             days={days}
             today={today}
-            onPressDay={(day) => (day === today ? goToday() : goDay(day))}
+            onOpenDay={(day) => (day === today ? goToday() : goDay(day))}
           />
         </Breathing>
       </ScrollView>

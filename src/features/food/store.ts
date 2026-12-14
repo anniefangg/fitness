@@ -41,12 +41,16 @@ export type FoodState = {
   saved: SavedMeal[];
   /** Water for the loaded window, as local day → ml. */
   water: WaterByDay;
+  /** Local days with a confirmed meal, as the server last listed them, for the year garden. */
+  writtenDays: string[];
   loaded: boolean;
   error: string | null;
 
   load: () => Promise<void>;
   reset: () => void;
   setGoals: (goals: Macros) => Promise<void>;
+  /** Fetch the written days in [fromDay, toDay] for the year garden. Quietly keeps the old list on failure. */
+  loadWrittenDays: (fromDay: string, toDay: string) => Promise<void>;
   /** Add (or, with a negative delta, take back) water on a local day. */
   addWater: (day: string, deltaMl: number) => Promise<void>;
 
@@ -136,6 +140,7 @@ export const useFood = create<FoodState>((set, get) => ({
   meals: [],
   saved: [],
   water: {},
+  writtenDays: [],
   loaded: false,
   error: null,
 
@@ -146,6 +151,7 @@ export const useFood = create<FoodState>((set, get) => ({
       meals: [],
       saved: [],
       water: {},
+      writtenDays: [],
       loaded: false,
       error: null,
     });
@@ -196,6 +202,14 @@ export const useFood = create<FoodState>((set, get) => ({
     } catch (e) {
       set({ goals: previous });
       throw e;
+    }
+  },
+
+  loadWrittenDays: async (fromDay, toDay) => {
+    try {
+      set({ writtenDays: await db.fetchWrittenDays(fromDay, toDay) });
+    } catch {
+      // The garden then shows what the loaded window knows; the days page says nothing more.
     }
   },
 
