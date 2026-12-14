@@ -4,7 +4,7 @@ import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { LinkLabel, LinkRow, Rule, Text } from '@/components';
-import { deviceTimeZone, formatTime } from '@/features/food/domain/day';
+import { deviceTimeZone, formatDayLabel, formatTime } from '@/features/food/domain/day';
 import {
   daySummary,
   mealDay,
@@ -41,6 +41,13 @@ type Props = {
 const draftTitle = (d: Meal) => {
   const kind = d.photo_paths.length > 0 ? 'photo' : d.source === 'barcode' ? 'barcode' : 'note';
   return `a ${kind}, not written up yet`;
+};
+
+/** When a draft was started: the time, led by the day when it is from another day. */
+const draftWhen = (d: Meal, today: string) => {
+  const day = mealDay(d, TZ);
+  const time = formatTime(d.eaten_at, TZ);
+  return day === today ? time : `${formatDayLabel(day, today)} · ${time}`;
 };
 
 /**
@@ -183,7 +190,7 @@ export function DayPage({ day, today }: Props) {
                   {/* The same row as a meal, with no number yet; "let it go" waits in the editor's bar. */}
                   <DiaryRow
                     title={draftTitle(d)}
-                    caption={formatTime(d.eaten_at, TZ)}
+                    caption={draftWhen(d, today)}
                     kcal={null}
                     thumb={hasPhotos ? (d.photo_paths[0] ?? null) : 'none'}
                     accessibilityHint="opens it to finish"

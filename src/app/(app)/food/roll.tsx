@@ -12,11 +12,11 @@ import { Breathing, Button, EntryBar, LinkLabel, LinkRow, Text } from '@/compone
 import { EntryPage } from '@/features/food/components/entry/EntryPage';
 import { RollPicker } from '@/features/food/components/entry/RollPicker';
 import { goToday } from '@/features/food/components/nav';
-import { deviceTimeZone } from '@/features/food/domain/day';
+import { addDays, deviceTimeZone, formatDayLabel, localDayOf } from '@/features/food/domain/day';
 import { byTakenAsc, type RollPhoto } from '@/features/food/domain/roll';
 import { prepareForUpload } from '@/features/food/photo';
-import { loadDayPhotos, type RollResult } from '@/features/food/roll';
-import { useFood } from '@/features/food/store';
+import { loadPhotos, type RollResult } from '@/features/food/roll';
+import { LOAD_DAYS, useFood } from '@/features/food/store';
 import { useToday } from '@/hooks/useToday';
 
 /** The device zone, read once outside render. */
@@ -30,13 +30,15 @@ export default function FoodRoll() {
   const today = useToday();
   const { createDraft, uploadPhoto, discardDraft } = useFood();
   const [roll, setRoll] = useState<Loaded>({ kind: 'loading' });
-  const [chosen, setChosen] = useState<string[]>([]);
+  /** Off: today's photos only. On: every day the journal has loaded (five weeks). */
+  const [allDays, setAllDays] = useState(false);
+  const [chosen, setChosen] = useState<RollPhoto[]>([]);
   const [progress, setProgress] = useState<{ done: number; of: number } | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
   useEffect(() => {
     let live = true;
-    loadDayPhotos(today, TZ)
+    loadPhotos(allDays ? addDays(today, -(LOAD_DAYS - 1)) : today, today, TZ)
       .then((r) => {
         if (live) setRoll(r);
       })
@@ -46,7 +48,7 @@ export default function FoodRoll() {
     return () => {
       live = false;
     };
-  }, [today]);
+  }, [today, allDays]);
 
   const photos: readonly RollPhoto[] = roll.kind === 'ok' ? roll.photos : [];
   const busy = progress !== null;
@@ -70,18 +72,18 @@ export default function FoodRoll() {
     return mealId;
   };
 
-  const add = async (ids: readonly string[], all: readonly RollPhoto[]) => {
-    const picked = all.filter((p) => ids.includes(p.id)).sort(byTakenAsc);
+  const add = async (chosenNow: readonly RollPhoto[]) => {
+    const picked = [...chosenNow].sort(byTakenAsc);
     if (picked.length === 0) return;
     setNotice(null);
     const added: string[] = [];
-    const left: string[] = [];
+    const left: RollPhoto[] = [];
     for (let i = 0; i < picked.length; i++) {
       setProgress({ done: i, of: picked.length });
       try {
         added.push(await addOne(picked[i]));
       } catch {
-        left.push(picked[i].id);
+        left.push(picked[i]);
       }
     }
     setProgress(null);
@@ -138,14 +140,21 @@ export default function FoodRoll() {
 
   return (
     <EntryPage
-      title="from today"
+      title={allDays ? 'all photos' : 'from today'}
       bar={
         <EntryBar
           line={line}
           links={
             <LinkRow>
               <LinkLabel label="cancel" onPress={() => router.back()} disabled={busy} />
-              <LinkLabel label="all photos" onPress={openLibrary} disabled={busy} />
+              <LinkLabel
+                label={allDays ? 'today only' : 'all photos'}
+                accessibilityLabel={
+                  allDays ? 'show only today’s photos' : 'show photos from all days'
+                }
+                onPress={() => setAllDays((on) => !on)}
+                disabled={busy}
+              />
             </LinkRow>
           }
           primary={
@@ -154,7 +163,7 @@ export default function FoodRoll() {
               label={count === 0 ? 'add' : `add ${count}`}
               disabled={count === 0}
               busy={busy}
-              onPress={() => void add(chosen, photos)}
+              onPress={() => void add(chosen)}
             />
           }
         />
@@ -168,7 +177,9 @@ export default function FoodRoll() {
         </Breathing>
       ) : photos.length === 0 ? (
         <Text variant="body" tone="soft">
-          no photos from today yet. take one with the camera, or look through all photos.
+          {allDays
+            ? 'no photos from the last five weeks.'
+            : 'no photos from today yet. take one with the camera, or switch to all photos.'}
         </Text>
       ) : (
         <RollPicker
@@ -176,8 +187,16 @@ export default function FoodRoll() {
           chosen={chosen}
           tz={TZ}
           disabled={busy}
-          onChoose={(id) => setChosen((list) => (list.includes(id) ? list : [...list, id]))}
-          onPutBack={(id) => setChosen((list) => list.filter((x) => x !== id))}
+          dayLabel={(p) => {
+            const day = localDayOf(p.takenAt, TZ);
+            return day === today ? null : formatDayLabel(day, today);
+          }}
+          onChoose={(id) => {
+            const photo = photos.find((p) => p.id === id);
+            if (photo)
+              setChosen((list) => (list.some((p) => p.id === id) ? list : [...list, photo]));
+          }}
+          onPutBack={(id) => setChosen((list) => list.filter((p) => p.id !== id))}
         />
       )}
     </EntryPage>

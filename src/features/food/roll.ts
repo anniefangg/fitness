@@ -18,10 +18,18 @@ export type RollResult =
   /** No library to read here (the web build). */
   | { kind: 'unavailable' };
 
-/** Photos taken on the local day, newest first. */
-export const loadDayPhotos = async (day: string, tz: string): Promise<RollResult> => {
-  const { start, end } = dayWindowMs(day, tz);
-  if (isDemo) return { kind: 'ok', photos: demoRoll(start) };
+/**
+ * Photos taken from local day `fromDay` to `toDay` inclusive, newest first. The picker asks
+ * for one day (today) or for every day the journal has loaded.
+ */
+export const loadPhotos = async (
+  fromDay: string,
+  toDay: string,
+  tz: string,
+): Promise<RollResult> => {
+  const start = dayWindowMs(fromDay, tz).start;
+  const { start: lastStart, end } = dayWindowMs(toDay, tz);
+  if (isDemo) return { kind: 'ok', photos: demoRoll(start, lastStart) };
   if (Platform.OS === 'web') return { kind: 'unavailable' };
 
   // Loaded on demand: a build without the native library module (an older Expo Go) then

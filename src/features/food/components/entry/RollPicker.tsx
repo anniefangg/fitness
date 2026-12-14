@@ -27,9 +27,12 @@ type Rect = { x: number; y: number; w: number; h: number };
 type Flight = { id: string; uri: string; from: Rect; to: Rect };
 
 type Props = {
+  /** What the grid may show (today's photos, or all of them). */
   photos: readonly RollPhoto[];
-  /** Ids in the tray, in the order they were chosen. */
-  chosen: readonly string[];
+  /** The tray, in the order chosen. A chosen photo stays here even when the grid no longer lists it. */
+  chosen: readonly RollPhoto[];
+  /** Label for a tray photo that is not from today ("yesterday", "fri 11 dec"); null on today. */
+  dayLabel: (photo: RollPhoto) => string | null;
   onChoose: (id: string) => void;
   onPutBack: (id: string) => void;
   tz: string;
@@ -47,7 +50,7 @@ const measure = (node: ViewNode | null): Promise<Rect | null> =>
  * photos. Tapping a photo in the grid lifts it out and flies it up to the next slot in the
  * tray while the grid closes the gap; tapping it in the tray puts it back.
  */
-export function RollPicker({ photos, chosen, onChoose, onPutBack, tz, disabled }: Props) {
+export function RollPicker({ photos, chosen, dayLabel, onChoose, onPutBack, tz, disabled }: Props) {
   const t = useTheme();
   const reduceMotion = useReducedMotion();
   const [flights, setFlights] = useState<Flight[]>([]);
@@ -62,9 +65,11 @@ export function RollPicker({ photos, chosen, onChoose, onPutBack, tz, disabled }
   const slotH = t.size.trayH;
   const cell = gridW > 0 ? (gridW - gap * (COLUMNS - 1)) / COLUMNS : 0;
   const flying = new Set(flights.map((f) => f.id));
-  const byId = new Map(photos.map((p) => [p.id, p]));
-  const inTray = chosen.map((id) => byId.get(id)).filter((p): p is RollPhoto => p != null);
-  const inGrid = photos.filter((p) => !chosen.includes(p.id));
+  const chosenIds = new Set(chosen.map((p) => p.id));
+  const inTray = chosen;
+  /** Day labels appear under the tray only once a photo from another day is in it. */
+  const anyOtherDay = chosen.some((p) => dayLabel(p) !== null);
+  const inGrid = photos.filter((p) => !chosenIds.has(p.id));
 
   // Keep the newest slot in view: the flight lands against the tray's right edge.
   useEffect(() => {
@@ -120,7 +125,12 @@ export function RollPicker({ photos, chosen, onChoose, onPutBack, tz, disabled }
                 <Animated.View key={p.id} layout={LinearTransition.duration(REFLOW_MS)}>
                   <Pressable
                     accessibilityRole="button"
-                    accessibilityLabel={`chosen photo from ${formatTime(p.takenAt, tz)}`}
+                    accessibilityLabel={`chosen photo from ${[
+                      dayLabel(p),
+                      formatTime(p.takenAt, tz),
+                    ]
+                      .filter(Boolean)
+                      .join(', ')}`}
                     accessibilityHint="puts it back"
                     disabled={disabled}
                     onPress={() => onPutBack(p.id)}
@@ -137,6 +147,11 @@ export function RollPicker({ photos, chosen, onChoose, onPutBack, tz, disabled }
                         backgroundColor: t.color.paperSunken,
                       }}
                     />
+                    {anyOtherDay ? (
+                      <Text variant="label" tone="soft" style={{ paddingTop: t.space.xs }}>
+                        {dayLabel(p) ?? 'today'}
+                      </Text>
+                    ) : null}
                   </Pressable>
                 </Animated.View>
               ))}
@@ -169,7 +184,9 @@ export function RollPicker({ photos, chosen, onChoose, onPutBack, tz, disabled }
                     else cells.current.delete(p.id);
                   }}
                   accessibilityRole="button"
-                  accessibilityLabel={`photo from ${formatTime(p.takenAt, tz)}`}
+                  accessibilityLabel={`photo from ${[dayLabel(p), formatTime(p.takenAt, tz)]
+                    .filter(Boolean)
+                    .join(', ')}`}
                   accessibilityHint="moves it up to the chosen photos"
                   disabled={disabled}
                   onPress={() => void choose(p, chosen.length)}
