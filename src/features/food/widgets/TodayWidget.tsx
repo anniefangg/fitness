@@ -11,7 +11,8 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 
-import { type TodayWidgetProps, widgetInks } from './types';
+import { DEFAULT_WIDGET_INKS } from './inks';
+import type { TodayWidgetProps } from './types';
 
 /**
  * "today": the small home screen widget. Today's plant when something is written, a dot
@@ -62,5 +63,5 @@ export default createWidget<TodayWidgetProps>('TodayWidget', TodayWidget, {
   weekday: '',
   date: '',
   plant: '',
-  ...widgetInks(),
+  ...DEFAULT_WIDGET_INKS,
 });

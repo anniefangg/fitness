@@ -12,7 +12,8 @@ import {
 } from '@expo/ui/swift-ui/modifiers';
 import { createWidget, type WidgetEnvironment } from 'expo-widgets';
 
-import { type GardenWidgetProps, widgetInks } from './types';
+import { DEFAULT_WIDGET_INKS } from './inks';
+import type { GardenWidgetProps } from './types';
 
 /**
  * "the year": the whole year garden on the home screen, medium or large. The picture is
@@ -65,5 +66,5 @@ export default createWidget<GardenWidgetProps>('GardenWidget', GardenWidget, {
   written: '',
   wide: '',
   tall: '',
-  ...widgetInks(),
+  ...DEFAULT_WIDGET_INKS,
 });

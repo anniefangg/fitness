@@ -24,6 +24,8 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 - **Headline:** the weekly average, not the daily total. Today shows the day's figure against the target with one line about the week.
 - **Tone, non-negotiable:** no red, no "over" or shame copy, no streaks or streak penalties, no good/bad food labels. Going past a target is stated as a number and nothing else.
 - **Water:** one line on the day page, a glass (250 ml) per tap, with undo. `water_days` holds one total per local day. No target, no bar, no reminder.
+- **The days:** the year as a garden (`/food/days`). A day with a confirmed meal grows a plant, a day with nothing or still to come stays a dot. A count of written days is fine; streaks are not.
+- **Widgets (iOS):** "the year" (medium, large), "today" (small) and "garden, lock screen" (rectangular, circular, inline), built with `expo-widgets` in `src/features/food/widgets/`. A widget cannot draw the plants itself, so the app draws the garden off screen (`GardenSnapshots`), saves PNGs to the shared widgets folder and passes paths, words and token colours as props. Widgets need a development build (`npx expo run:ios`); in Expo Go the sync is a silent no-op.
 - **Targets:** kcal, protein, carbs, fat. Defaults live in `DEFAULT_GOALS` (`src/features/food/domain/types.ts`).
 - **Days and time zones:** each meal stores `eaten_tz`. Which day a meal belongs to comes from `mealDay()`; never derive it from the device zone alone.
 - **Provenance:** AI items keep `ai_original` and a confidence. A re-logged meal is a copy the user vouched for, so it carries neither.
@@ -54,8 +56,8 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 ## Scope guard
 
 - Garden, phase 1 only: auth, brain dump, garden, check-ins, goal detail.
-- Food: today, past days, week, the days garden (five weeks), targets, photo / text / barcode logging, saved meals and log-it-again, water.
-- Not yet: calendar, HealthKit, widgets, notifications, voice, journal, payments, exercise or weight tracking, recipes, social features. The data model leaves room for them (`checkin.source`, `checkin.external_id`, `entry.kind`); don't build them.
+- Food: today, past days, week, the days garden (the whole year), home and lock screen widgets of that garden, targets, photo / text / barcode logging, saved meals and log-it-again, water.
+- Not yet: calendar, HealthKit, notifications, voice, journal, payments, exercise or weight tracking, recipes, social features. The data model leaves room for them (`checkin.source`, `checkin.external_id`, `entry.kind`); don't build them.
 - **Drift rule:** drift is a separate joint project. Don't copy its code or features. The 🔶 pending features in the Notion spec are off-limits until Annie approves them.
 
 ## Stack
@@ -82,6 +84,7 @@ Expo SDK 58 + TypeScript (strict) + expo-router (`src/app/`), Supabase (Postgres
 ```bash
 npm start              # Expo dev server
 EXPO_PUBLIC_DEMO=1 npx expo start --web   # food tab on seeded data, no Supabase
+EXPO_PUBLIC_DEMO=1 npx expo run:ios        # development build with the widgets (needs Xcode; ios/ is generated, not committed)
 npm run check          # typecheck + lint + tests (run before every commit)
 npm run typecheck
 npm run lint
