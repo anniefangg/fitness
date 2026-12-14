@@ -1,6 +1,16 @@
 import { describe, expect, it } from '@jest/globals';
 
-import { cellAt, daySeed, plantFor, yearDays, yearGarden, yearOf } from '../garden';
+import {
+  cellAt,
+  daySeed,
+  plantFor,
+  recentDays,
+  widgetDayLabels,
+  writtenLabel,
+  yearDays,
+  yearGarden,
+  yearOf,
+} from '../garden';
 import type { Meal } from '../types';
 
 const meal = (id: string, eatenAt: string, status: Meal['status'] = 'confirmed'): Meal => ({
@@ -71,5 +81,22 @@ describe('year garden', () => {
     expect(cellAt(310, 5, 20, 15, 365)).toBeNull();
     expect(cellAt(150, 485, 20, 15, 365)).toBeNull();
     expect(cellAt(-1, 5, 20, 15, 365)).toBeNull();
+  });
+
+  it('takes the last days up to today for the lock screen strip', () => {
+    const garden = yearGarden(2026, '2026-12-13', [], [], 'Europe/London', '2026-11-09');
+    const recent = recentDays(garden, '2026-12-13', 70);
+    expect(recent).toHaveLength(70);
+    expect(recent[69].day).toBe('2026-12-13');
+    expect(recent[0].day).toBe('2026-10-05');
+    const january = yearGarden(2026, '2026-01-03', [], [], 'Europe/London', '2025-11-30');
+    expect(recentDays(january, '2026-01-03', 70)).toHaveLength(3);
+  });
+
+  it('words a day and a count for the widgets', () => {
+    expect(widgetDayLabels('2026-12-13')).toEqual({ weekday: 'sunday', date: '13.12' });
+    expect(widgetDayLabels('2026-02-02')).toEqual({ weekday: 'monday', date: '02.02' });
+    expect(writtenLabel(1)).toBe('1 day written');
+    expect(writtenLabel(213)).toBe('213 days written');
   });
 });

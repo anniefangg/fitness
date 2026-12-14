@@ -2,6 +2,7 @@ import { Stack, useNavigation, useSegments } from 'expo-router';
 import { useLayoutEffect } from 'react';
 
 import { Voice } from '@/components';
+import { GardenSnapshots } from '@/features/food/widgets/GardenSnapshots';
 import { useTheme } from '@/theme';
 
 /**
@@ -57,6 +58,8 @@ export default function FoodLayout() {
         <Stack.Screen name="relog" />
         <Stack.Screen name="meal/[id]" />
       </Stack>
+      {/* Keeps the home and lock screen widgets' garden up to date. Draws nothing here. */}
+      <GardenSnapshots />
     </Voice>
   );
 }

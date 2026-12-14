@@ -1,20 +1,15 @@
 import { type ComponentRef, useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Path } from 'react-native-svg';
 
 import { Text } from '@/components';
-import { cellAt, daySeed, plantFor, type YearDay } from '@/features/food/domain/garden';
+import { cellAt, type YearDay } from '@/features/food/domain/garden';
 import { useTheme } from '@/theme';
 
 import { fmtLongDate } from '../format';
-import { PLANTS } from './gardenPlants';
+import { GardenPicture } from './GardenPicture';
 
 /** Cells per row. Fifteen keeps a year to about twenty-five rows on a phone. */
 export const GARDEN_COLUMNS = 15;
-/** The plants are drawn on a 24-unit field and fill a little more than their cell. */
-const FIELD = 24;
-const OVERGROW = 1.12;
-const DOT_R = 1.1;
 
 type Props = {
   days: readonly YearDay[];
@@ -37,8 +32,6 @@ export function YearGarden({ days, today, onOpenDay }: Props) {
   const cell = width > 0 ? width / GARDEN_COLUMNS : 0;
   const rows = Math.ceil(days.length / GARDEN_COLUMNS);
   const height = cell * rows;
-  const scale = (cell / FIELD) * OVERGROW;
-  const inset = (cell - FIELD * scale) / 2;
   const written = days.filter((d) => d.written).length;
   const chosen = picked !== null ? days[picked] : undefined;
 
@@ -59,52 +52,14 @@ export function YearGarden({ days, today, onOpenDay }: Props) {
           }}
           style={{ width, height }}
         >
-          <Svg width={width} height={height} pointerEvents="none">
-            {days.map((d, i) => {
-              const x = (i % GARDEN_COLUMNS) * cell;
-              const y = Math.floor(i / GARDEN_COLUMNS) * cell;
-              if (d.written) {
-                return (
-                  <G key={d.day} transform={`translate(${x + inset} ${y + inset}) scale(${scale})`}>
-                    <Path
-                      d={PLANTS[plantFor(d.day, PLANTS.length)]}
-                      stroke={t.color.ink}
-                      strokeWidth={1.5}
-                      strokeLinecap="round"
-                      strokeLinejoin="round"
-                      fill="none"
-                    />
-                  </G>
-                );
-              }
-              // Dots sit a touch off the grid, as if placed by hand.
-              const n = daySeed(d.day);
-              const dx = ((n % 5) - 2) * 0.5;
-              const dy = (((n >> 3) % 5) - 2) * 0.5;
-              return (
-                <Circle
-                  key={d.day}
-                  cx={x + cell / 2 + dx}
-                  cy={y + cell / 2 + dy}
-                  r={DOT_R}
-                  fill={d.future ? t.color.inkFaint : t.color.ink}
-                />
-              );
-            })}
-            {days.map((d, i) =>
-              d.day === today ? (
-                <Path
-                  key="today"
-                  d={`M${(i % GARDEN_COLUMNS) * cell + cell * 0.2} ${
-                    Math.floor(i / GARDEN_COLUMNS) * cell + cell - 0.5
-                  }h${cell * 0.6}`}
-                  stroke={t.color.ink}
-                  strokeWidth={1.5}
-                  strokeLinecap="round"
-                />
-              ) : null,
-            )}
-          </Svg>
+          <GardenPicture
+            days={days}
+            columns={GARDEN_COLUMNS}
+            cell={cell}
+            ink={t.color.ink}
+            faint={t.color.inkFaint}
+            today={today}
+          />
         </Pressable>
       ) : null}
 

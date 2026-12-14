@@ -80,3 +80,22 @@ export const cellAt = (
   const index = row * columns + col;
   return index < total ? index : null;
 };
+
+const WEEKDAYS = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday'];
+
+/** The last `n` days of the garden up to and including today (fewer early in January). */
+export const recentDays = (garden: readonly YearDay[], today: string, n: number): YearDay[] => {
+  const upToToday = garden.filter((d) => d.day <= today);
+  return upToToday.slice(Math.max(0, upToToday.length - n));
+};
+
+/** The words a widget shows for a day: "sunday" and "13.12" (day.month). */
+export const widgetDayLabels = (day: string): { weekday: string; date: string } => {
+  const [y, m, d] = day.split('-').map(Number);
+  const weekday = WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()];
+  return { weekday, date: `${String(d).padStart(2, '0')}.${String(m).padStart(2, '0')}` };
+};
+
+/** "1 day written", "213 days written". A count of days with something in them, nothing more. */
+export const writtenLabel = (count: number): string =>
+  `${count} ${count === 1 ? 'day' : 'days'} written`;
