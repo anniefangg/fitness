@@ -301,4 +301,15 @@ describe('food store', () => {
     await useFood.getState().loadWrittenDays('2026-01-01', '2026-12-13');
     expect(useFood.getState().writtenDays).toEqual(['2026-03-02', '2026-12-10']);
   });
+
+  it('ensureDay() fetches a day before the loaded window and leaves recent days alone', async () => {
+    mockDb.fetchMeals.mockResolvedValue([meal('old', 'confirmed', '2020-03-02T12:00:00Z')]);
+    await useFood.getState().ensureDay('2020-03-02');
+    expect(mockDb.fetchMeals).toHaveBeenCalledTimes(1);
+    expect(useFood.getState().meals.map((m) => m.id)).toContain('old');
+
+    const todayIso = new Date().toISOString().slice(0, 10);
+    await useFood.getState().ensureDay(todayIso);
+    expect(mockDb.fetchMeals).toHaveBeenCalledTimes(1);
+  });
 });

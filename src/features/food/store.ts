@@ -49,6 +49,8 @@ export type FoodState = {
   load: () => Promise<void>;
   reset: () => void;
   setGoals: (goals: Macros) => Promise<void>;
+  /** Load one local day's meals when it lies before the loaded window (a day opened from the garden). */
+  ensureDay: (day: string) => Promise<void>;
   /** Fetch the written days in [fromDay, toDay] for the year garden. Quietly keeps the old list on failure. */
   loadWrittenDays: (fromDay: string, toDay: string) => Promise<void>;
   /** Add (or, with a negative delta, take back) water on a local day. */
@@ -203,6 +205,14 @@ export const useFood = create<FoodState>((set, get) => ({
       set({ goals: previous });
       throw e;
     }
+  },
+
+  ensureDay: async (day) => {
+    const tz = deviceTimeZone();
+    const today = localDayOf(new Date().toISOString(), tz);
+    if (day >= addDays(today, -(LOAD_DAYS - 1))) return;
+    const meals = await db.fetchMeals(startOfDayIso(day, tz), startOfDayIso(addDays(day, 1), tz));
+    set({ meals: meals.reduce(upsertMeal, get().meals) });
   },
 
   loadWrittenDays: async (fromDay, toDay) => {

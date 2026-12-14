@@ -22,6 +22,7 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 - **Flow:** the log pill opens the camera. A draft meal row is created, the photo is uploaded to the private `meal-photos` bucket, and the `analyze-meal` Edge Function returns proposed items as structured output. The user edits and confirms. **Nothing counts before confirmation**; an unfinished draft shows under "still open" on Today.
 - **Other ways in:** today’s photos from the camera roll (tap the food ones; each becomes its own draft meal, timed by the photo; a toggle widens the grid from today to all loaded days), describe it in text, scan a barcode (Open Food Facts), photograph a nutrition label, or log a past or saved meal again.
 - **Speed:** logging takes at most 3 taps after the photo. Don't add steps to the confirm path.
+- **Days:** the food tab opens on today; swiping right goes to the day before, left to the day after, never past today. A day before the loaded 35-day window is fetched when opened (`ensureDay`).
 - **Headline:** the weekly average, not the daily total. Today shows the day's figure against the target with one line about the week.
 - **Tone, non-negotiable:** no red, no "over" or shame copy, no streaks or streak penalties, no good/bad food labels. Going past a target is stated as a number and nothing else.
 - **Water:** one line on the day page, a glass (250 ml) per tap, with undo. `water_days` holds one total per local day. No target, no bar, no reminder.
