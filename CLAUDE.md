@@ -47,6 +47,11 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
   - milestone: done → bloom. project: 1/3/6/10 sessions → stage 1/2/3/4.
   - Adding any check-in can never lower a stage (a property test enforces this). Deleting a mistaken check-in is a correction and may lower one.
 
+## Hosting
+
+- The hosted Supabase project is called "Apps" and is shared with Annie's other apps (the free plan allows two active projects). This app uses its `public` schema, the `meal-photos` bucket and the `analyze-meal` and `brain-dump` functions. A later app gets its own schema, bucket and function names.
+- Migrations reach it through the Supabase connector (`apply_migration`), not `supabase db push`: the CLI on this Mac is signed in to a different organisation.
+
 ## Privacy
 
 - RLS on every table (`user_id = auth.uid()`). Add a policy in the same migration as any new table.
@@ -88,6 +93,8 @@ Expo SDK 58 + TypeScript (strict) + expo-router (`src/app/`), Supabase (Postgres
 npm start              # Expo dev server
 EXPO_PUBLIC_DEMO=1 npx expo start --web   # food tab on seeded data, no Supabase
 EXPO_PUBLIC_DEMO=1 npx expo run:ios        # development build with the widgets (needs Xcode; ios/ is generated, not committed)
+./scripts/phone-hosted.sh   # Expo Go on a phone against the hosted "Apps" project (reads .env.hosted, not committed)
+./scripts/phone-local.sh    # Expo Go on a phone against the Supabase running on this Mac
 npm run check          # typecheck + lint + tests (run before every commit)
 npm run typecheck
 npm run lint
