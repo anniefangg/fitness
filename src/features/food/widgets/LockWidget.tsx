@@ -19,14 +19,14 @@ import type { LockWidgetProps } from './types';
 function LockWidget(props: LockWidgetProps, env: WidgetEnvironment) {
   'widget';
   if (env.widgetFamily === 'accessoryInline') {
-    return <Text modifiers={[widgetURL('lifegarden://food/days')]}>{props.written}</Text>;
+    return <Text modifiers={[widgetURL('lifegarden://days')]}>{props.written}</Text>;
   }
   const picture = env.widgetFamily === 'accessoryCircular' ? props.plant : props.recent;
   return (
     <ZStack
       modifiers={[
         containerBackground('clear', 'widget'),
-        widgetURL('lifegarden://food/days'),
+        widgetURL('lifegarden://days'),
         frame({ maxWidth: 10000, maxHeight: 10000 }),
       ]}
     >

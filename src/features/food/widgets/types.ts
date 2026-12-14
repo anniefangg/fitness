@@ -40,7 +40,7 @@ export type LockWidgetProps = {
 };
 
 /** Where a tap on a widget lands in the app. */
-export const WIDGET_URL = 'lifegarden://food/days';
+export const WIDGET_URL = 'lifegarden://days';
 
 /** The widgets' colours, read from the design tokens. */
 export const widgetInks = (): { light: WidgetInk; dark: WidgetInk } => ({

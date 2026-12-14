@@ -2,7 +2,6 @@ import { Stack, useNavigation, useSegments } from 'expo-router';
 import { useLayoutEffect } from 'react';
 
 import { Voice } from '@/components';
-import { GardenSnapshots } from '@/features/food/widgets/GardenSnapshots';
 import { useTheme } from '@/theme';
 
 /**
@@ -10,12 +9,7 @@ import { useTheme } from '@/theme';
  * editor, describe, scan, re-log, targets) hides it and owns its own single bottom bar.
  * A new flow screen hides the bar simply by not being listed here.
  */
-export const FOOD_TAB_BAR_ROUTES: ReadonlySet<string> = new Set([
-  'index',
-  'week',
-  'days',
-  'day/[day]',
-]);
+export const FOOD_TAB_BAR_ROUTES: ReadonlySet<string> = new Set(['index', 'week', 'day/[day]']);
 
 /** The food stack's route name from the URL segments: `['(app)', 'food', 'day', '[day]']` → `day/[day]`. */
 export const foodRouteFromSegments = (segments: readonly string[]): string => {
@@ -46,7 +40,6 @@ export default function FoodLayout() {
       >
         <Stack.Screen name="index" />
         <Stack.Screen name="week" />
-        <Stack.Screen name="days" />
         <Stack.Screen name="day/[day]" />
         <Stack.Screen name="goals" />
         <Stack.Screen name="debug" />
@@ -58,8 +51,6 @@ export default function FoodLayout() {
         <Stack.Screen name="relog" />
         <Stack.Screen name="meal/[id]" />
       </Stack>
-      {/* Keeps the home and lock screen widgets' garden up to date. Draws nothing here. */}
-      <GardenSnapshots />
     </Voice>
   );
 }

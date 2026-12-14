@@ -1,9 +1,10 @@
 # Life garden + food log
 
-One app with two tabs.
+One app with three tabs: goals, food, garden.
 
-- **Garden:** an AI goal tracker shaped like a garden. You brain-dump about your goals, an AI turns that into structured goals, and each goal grows as a plant as you make progress. Full spec: the "Life garden" page in Annie's Notion Projects database.
-- **Food:** a photo-based food log with the feel of a paper journal. You photograph a meal, an AI proposes the items, and you confirm them. Decisions: `docs/PRODUCT.md`. Quality bar and review loop: `docs/QUALITY_BAR.md`. Design review: `docs/DESIGN_REVIEW.md`.
+- **Goals** (the first tab; the code and the rules below still call it the garden): an AI goal tracker shaped like a garden. You brain-dump about your goals, an AI turns that into structured goals, and each goal grows as a plant as you make progress. Full spec: the "Life garden" page in Annie's Notion Projects database.
+- **Food** (opens on today): a photo-based food log with the feel of a paper journal. You photograph a meal, an AI proposes the items, and you confirm them. Decisions: `docs/PRODUCT.md`. Quality bar and review loop: `docs/QUALITY_BAR.md`. Design review: `docs/DESIGN_REVIEW.md`.
+- **Garden** (the third tab): the food journal's year, a plant for each day written.
 
 This repo started as a copy of the `life-garden` repo with the food module added beside it. The two repos do not sync.
 
@@ -24,7 +25,7 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 - **Headline:** the weekly average, not the daily total. Today shows the day's figure against the target with one line about the week.
 - **Tone, non-negotiable:** no red, no "over" or shame copy, no streaks or streak penalties, no good/bad food labels. Going past a target is stated as a number and nothing else.
 - **Water:** one line on the day page, a glass (250 ml) per tap, with undo. `water_days` holds one total per local day. No target, no bar, no reminder.
-- **The days:** the year as a garden (`/food/days`). A day with a confirmed meal grows a plant, a day with nothing or still to come stays a dot. A count of written days is fine; streaks are not.
+- **The garden tab:** the year as a garden (`/days`). A day with a confirmed meal grows a plant, a day with nothing or still to come stays a dot. A count of written days is fine; streaks are not.
 - **Widgets (iOS):** "the year" (medium, large), "today" (small) and "garden, lock screen" (rectangular, circular, inline), built with `expo-widgets` in `src/features/food/widgets/`. A widget cannot draw the plants itself, so the app draws the garden off screen (`GardenSnapshots`), saves PNGs to the shared widgets folder and passes paths, words and token colours as props. Widgets need a development build (`npx expo run:ios`); in Expo Go the sync is a silent no-op.
 - **Targets:** kcal, protein, carbs, fat. Defaults live in `DEFAULT_GOALS` (`src/features/food/domain/types.ts`).
 - **Days and time zones:** each meal stores `eaten_tz`. Which day a meal belongs to comes from `mealDay()`; never derive it from the device zone alone.
@@ -66,7 +67,7 @@ Expo SDK 58 + TypeScript (strict) + expo-router (`src/app/`), Supabase (Postgres
 
 ## Layout
 
-- `src/app/`: routes only. `(app)/_layout.tsx` is the two-tab shell; food routes are under `(app)/food/`
+- `src/app/`: routes only. `(app)/_layout.tsx` is the three-tab shell (goals, food, garden); food routes are under `(app)/food/`, the year garden is `(app)/days.tsx`
 - `src/domain/`: pure garden logic (growth), no React or IO
 - `src/features/food/`: the food module
   - `domain/`: pure logic (nutrition, day, summary, barcode, water) and the shared types, no React or IO

@@ -29,7 +29,7 @@ function GardenWidget(props: GardenWidgetProps, env: WidgetEnvironment) {
       spacing={6}
       modifiers={[
         containerBackground(c.paper, 'widget'),
-        widgetURL('lifegarden://food/days'),
+        widgetURL('lifegarden://days'),
         frame({ maxWidth: 10000, maxHeight: 10000 }),
       ]}
     >
