@@ -119,6 +119,40 @@ export const setGrams = (item: DraftItem, grams: number): DraftItem => {
   };
 };
 
+/** The most times one meal can be counted: enough for a tray of anything, not a typo's worth. */
+export const MAX_TIMES = 20;
+
+/**
+ * "3", "1.5" or "1,5" → how many of the meal were eaten. Null for anything that is not a
+ * number above zero and at most `MAX_TIMES`. Kept to two decimals.
+ */
+export const parseTimes = (text: string): number | null => {
+  const cleaned = text.trim().replace(',', '.');
+  if (!/^\d*\.?\d+$/.test(cleaned)) return null;
+  const n = Math.round(Number(cleaned) * 100) / 100;
+  return n > 0 && n <= MAX_TIMES ? n : null;
+};
+
+/** 3 → "3", 1.5 → "1.5": the count as it is written beside the × sign. */
+export const fmtTimes = (times: number): string => String(Math.round(times * 100) / 100);
+
+/**
+ * One item of a meal that was eaten `times` over (three tacos, one photographed): grams
+ * and macros are multiplied and the portion says so ("3 × 1 medium taco"). The base the
+ * item scales from stays the single portion, so `scale` carries the multiple.
+ */
+export const timesItem = (item: DraftItem, times: number): DraftItem => {
+  if (times === 1) return item;
+  const label = `${fmtTimes(times)} ×`;
+  return {
+    ...item,
+    ...mulMacros(item, times),
+    grams: item.grams == null ? null : round1(item.grams * times),
+    portion_desc: item.portion_desc ? `${label} ${item.portion_desc}` : label,
+    scale: Math.round(item.scale * times * 100) / 100,
+  };
+};
+
 export const sumMacros = (items: readonly Macros[]): Macros =>
   roundMacros(
     items.reduce<Macros>(

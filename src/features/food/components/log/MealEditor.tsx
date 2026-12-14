@@ -14,6 +14,7 @@ import {
   oilQuickAdd,
   scaleItem,
   sumMacros,
+  timesItem,
 } from '@/features/food/domain/nutrition';
 import type { AiItem, AnalyzeResponse, DraftItem, MealType } from '@/features/food/domain/types';
 import { softError } from '@/features/food/format';
@@ -27,6 +28,7 @@ import { MealTypeLine } from './MealTypeLine';
 import { PhotoStrip } from './PhotoStrip';
 import { QuickAddLine } from './QuickAddLine';
 import { TimeLine } from './TimeLine';
+import { TimesLine } from './TimesLine';
 import { TotalsLine } from './TotalsLine';
 import { useArmed } from './useArmed';
 import { type ScrollNode, useScrollIntoView } from './useScrollIntoView';
@@ -77,6 +79,8 @@ export function MealEditor(props: MealEditorProps) {
   const [photoPaths, setPhotoPaths] = useState(props.photoPaths ?? []);
   const [mealType, setMealType] = useState(props.mealType);
   const [eatenAt, setEatenAt] = useState(props.eatenAt);
+  // How many of the meal were eaten. The list stays written for one; save multiplies.
+  const [times, setTimes] = useState(1);
   const [question, setQuestion] = useState(props.clarifyingQuestion ?? null);
   const [expanded, setExpanded] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -86,7 +90,8 @@ export function MealEditor(props: MealEditorProps) {
   const scrollRef = useRef<ScrollNode>(null);
   const keyboard = useScrollIntoView(scrollRef);
 
-  const totals = useMemo(() => sumMacros(items), [items]);
+  // Summed from the multiplied items, so the bar shows exactly what will be saved.
+  const totals = useMemo(() => sumMacros(items.map((i) => timesItem(i, times))), [items, times]);
   const anyRough = items.some((i) => i.confidence === 'low');
   const nothingNamed = !items.some((i) => i.name.trim().length > 0);
   // Every change replaces the state it touches, so identity says whether anything moved.
@@ -94,7 +99,8 @@ export function MealEditor(props: MealEditorProps) {
     items !== props.initialItems ||
     photos !== props.photos ||
     mealType !== props.mealType ||
-    eatenAt !== props.eatenAt;
+    eatenAt !== props.eatenAt ||
+    times !== 1;
 
   const replaceItem = (localId: string, next: DraftItem) =>
     setItems((list) => list.map((i) => (i.local_id === localId ? next : i)));
@@ -194,7 +200,7 @@ export function MealEditor(props: MealEditorProps) {
         eaten_at: eatenAt,
         meal_type: mealType,
         note: null,
-        items: items.filter((i) => i.name.trim().length > 0),
+        items: items.filter((i) => i.name.trim().length > 0).map((i) => timesItem(i, times)),
       });
     } catch (e) {
       setError(softError((e as Error).message));
@@ -261,6 +267,7 @@ export function MealEditor(props: MealEditorProps) {
               onShift={(m) => setEatenAt((v) => shiftTime(v, m))}
             />
             <MealTypeLine value={mealType} onChange={setMealType} />
+            <TimesLine value={times} onChange={setTimes} onFieldFocus={keyboard.onFocus} />
           </View>
 
           <ClarifyingNote question={question} busy={busyId === 'question'} onAnswer={answer} />
