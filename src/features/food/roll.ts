@@ -29,16 +29,20 @@ export const loadPhotos = async (
 ): Promise<RollResult> => {
   const start = dayWindowMs(fromDay, tz).start;
   const { start: lastStart, end } = dayWindowMs(toDay, tz);
-  if (isDemo) return { kind: 'ok', photos: demoRoll(start, lastStart) };
-  if (Platform.OS === 'web') return { kind: 'unavailable' };
+  // Where there is no library to read: the demo shows its seeded photos, the real app
+  // falls back to the system picker.
+  const none = (): RollResult =>
+    isDemo ? { kind: 'ok', photos: demoRoll(start, lastStart) } : { kind: 'unavailable' };
+  if (Platform.OS === 'web') return none();
 
-  // Loaded on demand: a build without the native library module (an older Expo Go) then
-  // falls back to the system picker instead of failing to open the app.
+  // On a phone the demo reads the real library too, so the picker can be tried with your
+  // own photos. Loaded on demand: a build without the native library module (an older
+  // Expo Go) does not fail to open the app.
   let lib: typeof import('expo-media-library');
   try {
     lib = await import('expo-media-library');
   } catch {
-    return { kind: 'unavailable' };
+    return none();
   }
   const { AssetField, MediaType, Query, requestPermissionsAsync } = lib;
 
