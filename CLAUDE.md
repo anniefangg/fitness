@@ -19,7 +19,7 @@ See also `AGENTS.md` for Expo-specific rules (always check the versioned docs fo
 ## Food
 
 - **Flow:** the log pill opens the camera. A draft meal row is created, the photo is uploaded to the private `meal-photos` bucket, and the `analyze-meal` Edge Function returns proposed items as structured output. The user edits and confirms. **Nothing counts before confirmation**; an unfinished draft shows under "still open" on Today.
-- **Other ways in:** choose from library, describe it in text, scan a barcode (Open Food Facts), photograph a nutrition label, or log a past or saved meal again.
+- **Other ways in:** today’s photos from the camera roll (tap the food ones; each becomes its own draft meal, timed by the photo), describe it in text, scan a barcode (Open Food Facts), photograph a nutrition label, or log a past or saved meal again.
 - **Speed:** logging takes at most 3 taps after the photo. Don't add steps to the confirm path.
 - **Headline:** the weekly average, not the daily total. Today shows the day's figure against the target with one line about the week.
 - **Tone, non-negotiable:** no red, no "over" or shame copy, no streaks or streak penalties, no good/bad food labels. Going past a target is stated as a number and nothing else.

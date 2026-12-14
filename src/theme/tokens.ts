@@ -79,6 +79,9 @@ export const size = {
   thumb: 44,
   photoStripW: 160,
   photoStripH: 120,
+  /** The camera roll picker's tray: one chosen photo. */
+  trayW: 96,
+  trayH: 120,
   pillH: 52,
   pillMinW: 160,
   fieldMinH: 200,

@@ -10,10 +10,7 @@ type Row = { label: string; go: () => void };
 
 /** The other ways to write a meal down. The camera is not here: it is the pill itself. */
 const ROWS: Row[] = [
-  {
-    label: 'choose from library',
-    go: () => router.push({ pathname: '/food/log', params: { mode: 'library' } }),
-  },
+  { label: 'today’s photos', go: () => router.push('/food/roll') },
   { label: 'log it again', go: () => router.push('/food/relog') },
   { label: 'describe it', go: () => router.push('/food/text') },
   { label: 'scan a barcode', go: () => router.push('/food/scan') },
