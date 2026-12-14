@@ -10,13 +10,14 @@ type Row = { label: string; go: () => void };
 
 /** The other ways to write a meal down. The camera is not here: it is the pill itself. */
 const ROWS: Row[] = [
-  {
-    label: 'choose from library',
-    go: () => router.push({ pathname: '/food/log', params: { mode: 'library' } }),
-  },
+  { label: 'today’s photos', go: () => router.push('/food/roll') },
   { label: 'log it again', go: () => router.push('/food/relog') },
   { label: 'describe it', go: () => router.push('/food/text') },
   { label: 'scan a barcode', go: () => router.push('/food/scan') },
+  {
+    label: 'photograph a label',
+    go: () => router.push({ pathname: '/food/log', params: { mode: 'camera', hint: 'label' } }),
+  },
 ];
 
 /** How long the sheet's slide out is given before a chosen row is followed regardless. */
@@ -81,7 +82,7 @@ type LogButtonProps = {
 
 /**
  * Today's one primary action: the pill (the same 52pt pill as every bottom bar's)
- * photographs the plate. A long press lifts the sheet with the other four ways.
+ * photographs the plate. A long press lifts the sheet with the other ways.
  */
 export function LogButton({ onLongPress }: LogButtonProps) {
   return (

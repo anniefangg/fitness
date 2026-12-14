@@ -32,7 +32,7 @@ export function Button({
   const t = useTheme();
   const primary = kind === 'primary';
   const off = !!disabled;
-  // A disabled primary is an outlined pill with faint text, never a faded slab.
+  // Filled ink for the primary; everything else is a lilac tile. No outlines.
   const filled = primary && !off;
   const fg = filled
     ? t.color.accentInk
@@ -53,10 +53,9 @@ export function Button({
           ? styles.block
           : { height: t.size.pillH, minWidth: t.size.pillMinW, alignSelf: 'flex-start' },
         {
-          borderRadius: t.radius.pill,
+          borderRadius: t.radius.button,
           paddingHorizontal: size === 'block' ? t.space.lg : t.space.xl,
-          backgroundColor: filled ? t.color.accent : 'transparent',
-          borderColor: filled ? t.color.accent : t.color.line,
+          backgroundColor: filled ? t.color.accent : t.color.paperRaised,
           opacity: state.pressed ? 0.7 : 1,
         },
         typeof style === 'function' ? style(state) : style,
@@ -64,7 +63,7 @@ export function Button({
       {...rest}
     >
       <Breathing active={!!busy}>
-        <Text variant="label" style={{ color: fg }}>
+        <Text variant="button" style={{ color: fg }}>
           {label}
         </Text>
       </Breathing>
@@ -76,7 +75,6 @@ const styles = StyleSheet.create({
   base: {
     alignItems: 'center',
     justifyContent: 'center',
-    borderWidth: STROKE,
   },
   block: { minHeight: size.row },
 });

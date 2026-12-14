@@ -1,57 +1,61 @@
 /**
  * Design tokens. Every colour, size and font in the app comes from here.
- * Light is warm paper and ink; dark is the same notebook at night.
+ * Light is grey paper written on in one ultramarine pen; dark is the same page at night.
+ * The look follows the One Year journal: mono for every sentence, a handwritten face for
+ * titles and big numbers, lilac tiles instead of outlines, square ink blocks for buttons.
  */
 
 export const palettes = {
   light: {
-    paper: '#F4EFE6',
-    paperRaised: '#FBF8F2',
-    paperSunken: '#EAE3D6',
-    ink: '#2B2823',
-    inkSoft: '#6B645A',
-    /** Faint ink carries content (meal times, day letters, macro labels), so it reads at 3.0:1, not 2.4. */
-    inkFaint: '#8F877A',
-    line: '#D9D0C1',
-    /** Olive, darkened until its label passes 4.5:1 (#5F7A4E on #FBF8F2 = 4.52). */
-    accent: '#5F7A4E',
-    accentInk: '#FBF8F2',
-    soil: '#8A6E55',
-    danger: '#A5523F',
-    /** Macro hues: warm, never red. Protein = clay, carbs = wheat, fat = olive. */
-    macro: { protein: '#B07A5A', carbs: '#C9A24E', fat: '#8F9B5E' },
-    /** Chart ink for the target line and bars on paper. A logged bar is `inkFaint` (3.1:1), so the strokes read on paper. */
-    chart: { bar: '#D9D0C1', barLogged: '#8F877A', target: '#2B2823' },
+    /** Lilac-grey paper; raised and sunken are the deeper lilac tiles that sit on it. */
+    paper: '#DCDAE1',
+    paperRaised: '#CDCAE3',
+    paperSunken: '#C5C2DD',
+    /** One ultramarine ink for every word and stroke (9.6:1 on paper). */
+    ink: '#1C0FC2',
+    inkSoft: '#4A41C9',
+    /** Faint ink carries content (meal times, day letters, macro labels), so it reads at 3:1. */
+    inkFaint: '#746ECF',
+    line: '#C2BFDB',
+    accent: '#1C0FC2',
+    accentInk: '#F1F0FA',
+    soil: '#77749C',
+    /** Never red: a deep burnt orange. */
+    danger: '#9A4A12',
+    /** Macro hues, the felt-tip set without the red. Protein = orange, carbs = sky, fat = green. */
+    macro: { protein: '#DE8526', carbs: '#3F8FD9', fat: '#5E982E' },
+    /** Chart ink for the target line and bars on paper. A logged bar is `inkFaint`. */
+    chart: { bar: '#C2BFDB', barLogged: '#746ECF', target: '#1C0FC2' },
     area: {
-      body: '#5F7A4E',
-      money: '#B8873A',
-      people: '#C0697A',
-      travel: '#5E8C93',
-      work: '#7A6A4F',
-      projects: '#7C6CA0',
+      body: '#5E982E',
+      money: '#DE8526',
+      people: '#B8579E',
+      travel: '#3F8FD9',
+      work: '#1C0FC2',
+      projects: '#7A4FD0',
     },
   },
   dark: {
-    paper: '#1C1B19',
-    paperRaised: '#25231F',
-    paperSunken: '#151412',
-    ink: '#ECE6DA',
-    inkSoft: '#ABA396',
-    inkFaint: '#6E685E',
-    line: '#3A3731',
-    accent: '#9DBA88',
-    accentInk: '#1C1B19',
-    soil: '#A88B70',
-    danger: '#D98673',
-    macro: { protein: '#D4A184', carbs: '#E0BE73', fat: '#B8C48A' },
-    chart: { bar: '#3A3731', barLogged: '#6E685E', target: '#ECE6DA' },
+    paper: '#0F0C36',
+    paperRaised: '#1D1958',
+    paperSunken: '#171447',
+    ink: '#DCDAFF',
+    inkSoft: '#A7A3EC',
+    inkFaint: '#7772C4',
+    line: '#2E2A78',
+    accent: '#CFCCFF',
+    accentInk: '#0F0C36',
+    soil: '#8E8AB8',
+    danger: '#F0A566',
+    macro: { protein: '#F0A65A', carbs: '#7DB8F0', fat: '#93C766' },
+    chart: { bar: '#2E2A78', barLogged: '#7772C4', target: '#DCDAFF' },
     area: {
-      body: '#9DBA88',
-      money: '#D9AE62',
-      people: '#DE95A3',
-      travel: '#8DBBC2',
-      work: '#B3A283',
-      projects: '#AA9BCC',
+      body: '#93C766',
+      money: '#F0A65A',
+      people: '#DE8FC8',
+      travel: '#7DB8F0',
+      work: '#CFCCFF',
+      projects: '#B093F0',
     },
   },
 } as const;
@@ -62,7 +66,8 @@ export type AreaKey = keyof Palette['area'];
 
 export const space = { xs: 4, sm: 8, md: 16, lg: 24, xl: 32, xxl: 48 } as const;
 
-export const radius = { sm: 6, md: 12, lg: 20, photo: 14, pill: 999 } as const;
+/** `button` is nearly square: One Year's buttons are blocks, not pills. */
+export const radius = { button: 4, sm: 10, md: 16, lg: 28, photo: 18, pill: 999 } as const;
 
 /**
  * Control and tile sizes, defined once. `thumb` is the diary thumbnail and the
@@ -74,6 +79,9 @@ export const size = {
   thumb: 44,
   photoStripW: 160,
   photoStripH: 120,
+  /** The camera roll picker's tray: one chosen photo. */
+  trayW: 96,
+  trayH: 120,
   pillH: 52,
   pillMinW: 160,
   fieldMinH: 200,
@@ -96,18 +104,19 @@ export const size = {
 
 export const fonts = {
   mono: 'IBMPlexMono_400Regular',
+  monoItalic: 'IBMPlexMono_400Regular_Italic',
   monoMedium: 'IBMPlexMono_500Medium',
-  serif: 'Newsreader_400Regular',
-  serifItalic: 'Newsreader_400Regular_Italic',
-  serifMedium: 'Newsreader_500Medium',
+  /** The handwritten face: titles and big numbers. */
+  hand: 'Gaegu_400Regular',
+  handBold: 'Gaegu_700Bold',
 } as const;
 
 export const type = {
-  display: { fontFamily: fonts.serifMedium, fontSize: 30, lineHeight: 36 },
-  title: { fontFamily: fonts.serifMedium, fontSize: 22, lineHeight: 28 },
-  body: { fontFamily: fonts.serif, fontSize: 17, lineHeight: 25 },
-  note: { fontFamily: fonts.serifItalic, fontSize: 15, lineHeight: 22 },
-  label: { fontFamily: fonts.mono, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 },
+  display: { fontFamily: fonts.hand, fontSize: 44, lineHeight: 46 },
+  title: { fontFamily: fonts.handBold, fontSize: 28, lineHeight: 32 },
+  body: { fontFamily: fonts.mono, fontSize: 15, lineHeight: 23 },
+  note: { fontFamily: fonts.monoItalic, fontSize: 14, lineHeight: 21 },
+  label: { fontFamily: fonts.monoMedium, fontSize: 12, lineHeight: 16, letterSpacing: 1.2 },
   mono: { fontFamily: fonts.mono, fontSize: 14, lineHeight: 20 },
   /**
    * The mono rule, three sizes with a reason each:
@@ -117,12 +126,15 @@ export const type = {
    * - `label` 12 is a tracked label ("protein", "still open", a day letter) and is never
    *   untracked: a number that will not fit at 12 tracked is set in `link`, not in a
    *   zero-tracked label.
+   * Sentences (`body`) are mono too, at 15; only titles and figures are handwritten.
    */
   link: { fontFamily: fonts.mono, fontSize: 13, lineHeight: 18 },
-  /** Big quiet numbers (today's kcal, weekly average). Serif, not mono, so it reads as prose; the same weight as `display` so the number never looks lighter than its title. */
-  figure: { fontFamily: fonts.serifMedium, fontSize: 44, lineHeight: 48 },
-  /** Small serif caption under a figure. */
-  caption: { fontFamily: fonts.serifItalic, fontSize: 13, lineHeight: 18 },
+  /** Big numbers (today's kcal, weekly average), written by hand like the title above them. */
+  figure: { fontFamily: fonts.hand, fontSize: 64, lineHeight: 60 },
+  /** Small caption under a figure. */
+  caption: { fontFamily: fonts.monoItalic, fontSize: 13, lineHeight: 18 },
+  /** The words on a button: small mono, like a typed label on a block. */
+  button: { fontFamily: fonts.monoMedium, fontSize: 13, lineHeight: 18, letterSpacing: 0.4 },
 } as const;
 
 export type TypeVariant = keyof typeof type;

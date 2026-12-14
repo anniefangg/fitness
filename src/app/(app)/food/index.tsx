@@ -1,6 +1,6 @@
 import { useLocalSearchParams } from 'expo-router';
 
-import { DayPage } from '@/features/food/components/DayPage';
+import { DaySwiper } from '@/features/food/components/DaySwiper';
 import { isDayString } from '@/features/food/format';
 import { useToday } from '@/hooks/useToday';
 
@@ -8,5 +8,5 @@ import { useToday } from '@/hooks/useToday';
 export default function FoodToday() {
   const today = useToday();
   const { day } = useLocalSearchParams<{ day?: string }>();
-  return <DayPage day={isDayString(day) ? day : today} today={today} />;
+  return <DaySwiper day={isDayString(day) ? day : today} today={today} />;
 }

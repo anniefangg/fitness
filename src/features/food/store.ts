@@ -21,6 +21,7 @@ import type {
   SavedMeal,
 } from './domain/types';
 import { DEFAULT_GOALS } from './domain/types';
+import { nextWater, type WaterByDay } from './domain/water';
 import { softError } from './format';
 
 /** Demo mode swaps Supabase for the seeded in-memory module; both share db.ts's shape. */
@@ -35,15 +36,25 @@ export type MealPatch = {
 
 export type FoodState = {
   goals: Macros;
-  /** Confirmed and draft meals for the loaded window (last 14 local days). */
+  /** Confirmed and draft meals for the loaded window (last 35 local days). */
   meals: Meal[];
   saved: SavedMeal[];
+  /** Water for the loaded window, as local day → ml. */
+  water: WaterByDay;
+  /** Local days with a confirmed meal, as the server last listed them, for the year garden. */
+  writtenDays: string[];
   loaded: boolean;
   error: string | null;
 
   load: () => Promise<void>;
   reset: () => void;
   setGoals: (goals: Macros) => Promise<void>;
+  /** Load one local day's meals when it lies before the loaded window (a day opened from the garden). */
+  ensureDay: (day: string) => Promise<void>;
+  /** Fetch the written days in [fromDay, toDay] for the year garden. Quietly keeps the old list on failure. */
+  loadWrittenDays: (fromDay: string, toDay: string) => Promise<void>;
+  /** Add (or, with a negative delta, take back) water on a local day. */
+  addWater: (day: string, deltaMl: number) => Promise<void>;
 
   /** Insert a draft meal row and return its id. */
   createDraft: (source: MealSource, eatenAt?: string) => Promise<string>;
@@ -69,7 +80,8 @@ export type FoodState = {
   photoUrl: (path: string) => Promise<string>;
 };
 
-export const LOAD_DAYS = 14;
+/** Five weeks: the week page needs seven days, the days page all thirty-five. */
+export const LOAD_DAYS = 35;
 export const OFF_FIELDS =
   'product_name,product_name_en,generic_name,brands,nutriments,serving_quantity';
 export const OFF_USER_AGENT = 'AnnieLifeOS/0.1 (personal)';
@@ -129,25 +141,37 @@ export const useFood = create<FoodState>((set, get) => ({
   goals: { ...DEFAULT_GOALS },
   meals: [],
   saved: [],
+  water: {},
+  writtenDays: [],
   loaded: false,
   error: null,
 
   reset: () => {
     urlCache.clear();
-    set({ goals: { ...DEFAULT_GOALS }, meals: [], saved: [], loaded: false, error: null });
+    set({
+      goals: { ...DEFAULT_GOALS },
+      meals: [],
+      saved: [],
+      water: {},
+      writtenDays: [],
+      loaded: false,
+      error: null,
+    });
   },
 
   load: async () => {
     const tz = deviceTimeZone();
     const now = new Date().toISOString();
     const today = localDayOf(now, tz);
-    const from = startOfDayIso(addDays(today, -(LOAD_DAYS - 1)), tz);
+    const firstDay = addDays(today, -(LOAD_DAYS - 1));
+    const from = startOfDayIso(firstDay, tz);
     const to = startOfDayIso(addDays(today, 1), tz);
     try {
-      const [goals, meals, saved] = await Promise.all([
+      const [goals, meals, saved, water] = await Promise.all([
         db.fetchGoals(),
         db.fetchMeals(from, to),
         db.fetchSavedMeals(),
+        db.fetchWater(firstDay, today),
       ]);
       set({
         goals: goals
@@ -160,6 +184,7 @@ export const useFood = create<FoodState>((set, get) => ({
           : { ...DEFAULT_GOALS },
         meals: mergeLoaded(get().meals, meals),
         saved,
+        water,
         loaded: true,
         error: null,
       });
@@ -178,6 +203,37 @@ export const useFood = create<FoodState>((set, get) => ({
       await db.upsertGoals(goals, localDayOf(new Date().toISOString(), deviceTimeZone()));
     } catch (e) {
       set({ goals: previous });
+      throw e;
+    }
+  },
+
+  ensureDay: async (day) => {
+    const tz = deviceTimeZone();
+    const today = localDayOf(new Date().toISOString(), tz);
+    if (day >= addDays(today, -(LOAD_DAYS - 1))) return;
+    const meals = await db.fetchMeals(startOfDayIso(day, tz), startOfDayIso(addDays(day, 1), tz));
+    set({ meals: meals.reduce(upsertMeal, get().meals) });
+  },
+
+  loadWrittenDays: async (fromDay, toDay) => {
+    try {
+      set({ writtenDays: await db.fetchWrittenDays(fromDay, toDay) });
+    } catch {
+      // The garden then shows what the loaded window knows; the days page says nothing more.
+    }
+  },
+
+  addWater: async (day, deltaMl) => {
+    const before = get().water[day] ?? 0;
+    const ml = nextWater(before, deltaMl);
+    if (ml === before) return;
+    set({ water: { ...get().water, [day]: ml } });
+    try {
+      await db.upsertWater(day, ml);
+    } catch (e) {
+      // Take back only this tap, so taps that landed meanwhile are kept.
+      const now = get().water[day] ?? 0;
+      set({ water: { ...get().water, [day]: nextWater(now, before - ml) } });
       throw e;
     }
   },

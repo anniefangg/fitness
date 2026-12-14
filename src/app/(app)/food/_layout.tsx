@@ -45,6 +45,7 @@ export default function FoodLayout() {
         <Stack.Screen name="debug" />
         <Stack.Screen name="log/index" />
         <Stack.Screen name="log/[mealId]" />
+        <Stack.Screen name="roll" />
         <Stack.Screen name="text" />
         <Stack.Screen name="scan" />
         <Stack.Screen name="relog" />

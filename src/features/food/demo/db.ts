@@ -15,7 +15,9 @@ import type {
   MealType,
   SavedMeal,
 } from '../domain/types';
-import { guessMealType } from '../domain/day';
+import { guessMealType, localDayOf } from '../domain/day';
+import { daySeed } from '../domain/garden';
+import type { WaterByDay } from '../domain/water';
 
 import { buildSeed, DEMO_TZ, DEMO_USER_ID } from './seed';
 
@@ -46,6 +48,7 @@ const seed = buildSeed();
 let meals: Meal[] = seed.meals;
 let goals: FoodGoals | null = seed.goals;
 let saved: SavedMeal[] = seed.saved;
+let water: Record<string, number> = { ...seed.water };
 let counter = 0;
 
 const nextId = (prefix: string) => {
@@ -211,6 +214,39 @@ export const deleteSavedMeal = async (savedId: string): Promise<void> => {
 // Storage and functions
 
 /** No bucket in demo: the local uri is the stored "path" and renders directly. */
+/**
+ * Written days for the year garden. The seed only holds a fortnight of meals, so earlier
+ * days are filled in by a fixed pattern (about two days in three) to give the demo garden
+ * a year's growth. Those earlier days have no meals behind them: opening one shows an
+ * empty page. Demo only.
+ */
+export const fetchWrittenDays = async (fromDay: string, toDay: string): Promise<string[]> => {
+  await wait(DELAY_MS);
+  const real = new Set(
+    meals.filter((m) => m.status === 'confirmed').map((m) => localDayOf(m.eaten_at, m.eaten_tz)),
+  );
+  const firstReal = [...real].sort()[0] ?? toDay;
+  const days: string[] = [];
+  const end = Date.parse(`${toDay}T00:00:00Z`);
+  for (let ms = Date.parse(`${fromDay}T00:00:00Z`); ms <= end; ms += 86_400_000) {
+    const day = new Date(ms).toISOString().slice(0, 10);
+    if (day >= firstReal ? real.has(day) : daySeed(day) % 3 !== 0) days.push(day);
+  }
+  return days;
+};
+
+export const fetchWater = async (fromDay: string, toDay: string): Promise<WaterByDay> => {
+  await wait(DELAY_MS);
+  return Object.fromEntries(
+    Object.entries(water).filter(([day]) => day >= fromDay && day <= toDay),
+  );
+};
+
+export const upsertWater = async (day: string, ml: number): Promise<void> => {
+  await wait(DELAY_MS);
+  water = { ...water, [day]: ml };
+};
+
 export const uploadPhoto = async (localUri: string, _path: string): Promise<string> => {
   await wait(DELAY_MS);
   return localUri;

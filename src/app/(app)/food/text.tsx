@@ -169,6 +169,10 @@ const styles = StyleSheet.create({
     padding: 0,
     paddingHorizontal: 0,
     paddingVertical: 0,
+    // The page is the field, so the browser's focus ring would frame the whole page on web.
+    // (A solid outline of no width: React Native's types have no 'none'.)
+    outlineStyle: 'solid',
+    outlineWidth: 0,
   },
   off: { opacity: 0.4 },
 });

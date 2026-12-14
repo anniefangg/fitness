@@ -8,7 +8,8 @@
     "scheme": "lifegarden",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/expo.icon",
+      "bundleIdentifier": "com.anniefangg.lifegarden"
     },
     "android": {
       "adaptiveIcon": {
@@ -45,9 +46,55 @@
         }
       ],
       [
+        "expo-media-library",
+        {
+          "photosPermission": "your library is for picking today's photos of what you ate.",
+          "savePhotosPermission": false,
+          "granularPermissions": ["photo"]
+        }
+      ],
+      [
         "expo-camera",
         {
           "cameraPermission": "the camera is for scanning barcodes and photographing meals."
+        }
+      ],
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "GardenWidget",
+              "displayName": "the year",
+              "description": "the whole year as a garden. a plant for each day written.",
+              "ios": {
+                "supportedFamilies": ["systemMedium", "systemLarge"],
+                "initialLayout": "src/features/food/widgets/GardenWidget.tsx"
+              }
+            },
+            {
+              "name": "TodayWidget",
+              "displayName": "today",
+              "description": "today's plant, once something is written.",
+              "ios": {
+                "supportedFamilies": ["systemSmall"],
+                "initialLayout": "src/features/food/widgets/TodayWidget.tsx"
+              }
+            },
+            {
+              "name": "LockWidget",
+              "displayName": "garden, lock screen",
+              "description": "the last ten weeks, today's plant, or the count of days written.",
+              "ios": {
+                "supportedFamilies": [
+                  "accessoryRectangular",
+                  "accessoryCircular",
+                  "accessoryInline"
+                ],
+                "initialLayout": "src/features/food/widgets/LockWidget.tsx"
+              }
+            }
+          ]
         }
       ]
     ],

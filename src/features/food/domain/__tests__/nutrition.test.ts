@@ -8,10 +8,12 @@ import {
   manualItem,
   newLocalId,
   oilQuickAdd,
+  parseTimes,
   scaleItem,
   setGrams,
   splitAside,
   sumMacros,
+  timesItem,
 } from '../nutrition';
 import type { AiItem, DraftItem, MealItemRow } from '../types';
 
@@ -243,5 +245,49 @@ describe('newLocalId', () => {
   it('is unique', () => {
     const ids = new Set(Array.from({ length: 500 }, () => newLocalId()));
     expect(ids.size).toBe(500);
+  });
+});
+
+describe('the meal multiplier', () => {
+  it('multiplies grams and macros and says so in the portion', () => {
+    const three = timesItem(draft(), 3);
+    expect(three.grams).toBe(300);
+    expect(three.kcal).toBe(447);
+    expect(three.protein_g).toBe(39.3);
+    expect(three.portion_desc).toBe('3 × 2 large eggs');
+    expect(three.scale).toBe(3);
+    expect(three.ai_original).toEqual(ai);
+  });
+
+  it('leaves an item as it is at one', () => {
+    const one = draft();
+    expect(timesItem(one, 1)).toBe(one);
+  });
+
+  it('multiplies on top of an item’s own portion', () => {
+    const half = scaleItem(draft(), 0.5);
+    const three = timesItem(half, 3);
+    expect(three.grams).toBe(150);
+    expect(three.scale).toBe(1.5);
+  });
+
+  it('counts an item with no grams or portion', () => {
+    const bare: DraftItem = { ...draft(), grams: null, portion_desc: null, base: undefined };
+    const two = timesItem(bare, 2);
+    expect(two.grams).toBeNull();
+    expect(two.kcal).toBe(298);
+    expect(two.portion_desc).toBe('2 ×');
+  });
+
+  it('reads a typed count', () => {
+    expect(parseTimes('3')).toBe(3);
+    expect(parseTimes(' 1.5 ')).toBe(1.5);
+    expect(parseTimes('1,5')).toBe(1.5);
+    expect(parseTimes('.5')).toBe(0.5);
+    expect(parseTimes('')).toBeNull();
+    expect(parseTimes('0')).toBeNull();
+    expect(parseTimes('21')).toBeNull();
+    expect(parseTimes('two')).toBeNull();
+    expect(parseTimes('1.')).toBeNull();
   });
 });

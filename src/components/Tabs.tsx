@@ -7,10 +7,10 @@ import { useTheme } from '@/theme';
 import { Text } from './Text';
 import { Voice } from './Voice';
 
-type GlyphName = 'leaf' | 'bowl';
+type GlyphName = 'leaf' | 'bowl' | 'flower';
 
 /** Which glyph each tab route draws. Routes not listed get no glyph, only a label. */
-const GLYPHS: Record<string, GlyphName> = { index: 'leaf', food: 'bowl' };
+const GLYPHS: Record<string, GlyphName> = { index: 'leaf', food: 'bowl', days: 'flower' };
 
 const GLYPH_SIZE = 20;
 const GLYPH_STROKE = 1.5;
@@ -37,6 +37,12 @@ function Glyph({ name, color }: { name: GlyphName; color: string }) {
           />
           <Path d="M3 21c0-3 1.9-5.4 5.1-6C10.5 14.5 13 13 14 12" {...stroke} />
         </>
+      ) : name === 'flower' ? (
+        <>
+          <Path d="M12 21v-8" {...stroke} />
+          <Path d="M12 13a4 4 0 1 0 0-8 4 4 0 0 0 0 8Z" {...stroke} />
+          <Path d="M12 18c-2 0-3.5-1-4-2.5" {...stroke} />
+        </>
       ) : (
         <>
           <Path d="M3.5 12.5h17a8.5 8.5 0 0 1-17 0Z" {...stroke} />
@@ -56,7 +62,7 @@ const hidden = (style: unknown) =>
   )?.display === 'none';
 
 /**
- * The journal's tab bar: paper, one hairline on top, two lowercase mono labels.
+ * The journal's tab bar: paper, one hairline on top, lowercase mono labels.
  * Routes with `tabBarItemStyle: { display: 'none' }` are kept out of the bar; when the
  * focused route sets `tabBarStyle: { display: 'none' }` the bar steps aside entirely.
  * Tapping the tab you are already on goes back to the top of that section.

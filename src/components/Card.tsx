@@ -2,8 +2,6 @@ import { View, type ViewProps } from 'react-native';
 
 import { useTheme } from '@/theme';
 
-import { STROKE } from './Button';
-
 export function Card({ style, ...rest }: ViewProps) {
   const t = useTheme();
   return (
@@ -11,9 +9,7 @@ export function Card({ style, ...rest }: ViewProps) {
       style={[
         {
           backgroundColor: t.color.paperRaised,
-          borderColor: t.color.line,
-          borderWidth: STROKE,
-          borderRadius: t.radius.md,
+          borderRadius: t.radius.lg,
           padding: t.space.md,
           gap: t.space.sm,
         },

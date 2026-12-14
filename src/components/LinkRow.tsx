@@ -19,10 +19,7 @@ export function LinkRow({ children }: Props) {
     <View style={[styles.row, { marginLeft: -t.space.xs }]}>
       {items.map((child, i) =>
         isValidElement<{ trailingDot?: boolean; lastInRow?: boolean }>(child)
-          ? cloneElement(
-              child,
-              i < items.length - 1 ? { trailingDot: true } : { lastInRow: true },
-            )
+          ? cloneElement(child, i < items.length - 1 ? { trailingDot: true } : { lastInRow: true })
           : child,
       )}
     </View>

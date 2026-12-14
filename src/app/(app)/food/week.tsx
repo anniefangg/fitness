@@ -76,9 +76,7 @@ export default function FoodWeek() {
 
           <Breathing active={!loaded}>
             <View style={{ gap: t.space.xs }}>
-              <Text variant="figure">
-                {week.loggedDays > 0 ? fmtKcal(week.average.kcal) : '–'}
-              </Text>
+              <Text variant="figure">{week.loggedDays > 0 ? fmtKcal(week.average.kcal) : '–'}</Text>
               <Text variant="caption" tone="soft">
                 {week.loggedDays > 0
                   ? `a day, on average · ${fmtCount(week.loggedDays, 'day')} written`
